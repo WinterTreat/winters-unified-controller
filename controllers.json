@@ -1,0 +1,116 @@
+{
+  "virtual_name": "Winter's Unified Controller",
+  "virtual_vendor": "0x1209",
+  "virtual_product": "0x0001",
+  "scan_interval": 1.0,
+  "grab_physical": true,
+  "hide_physical": true,
+
+  "analog_threshold": 0.5,
+  "tap_ms": 30,
+
+  "_shortcuts_help": "combo: controles del Winter's Unified Controller separados por ' + ' (cualquier cantidad). Nombres: LT RT LB RB L3 R3 START SELECT GUIDE SOUTH EAST NORTH WEST DPAD_UP DPAD_DOWN DPAD_LEFT DPAD_RIGHT LS_UP LS_DOWN LS_LEFT LS_RIGHT RS_UP RS_DOWN RS_LEFT RS_RIGHT (tambien BTN_* del perfil). keys: teclas separadas por ' + ', ej. META + C, CTRL + ALT + T, F5, ESC, ENTER (tambien KEY_*). Opcionales: enabled (true/false) y hold (true = mantener las teclas mientras dure el combo).",
+
+  "shortcuts": [
+    {
+      "combo": "LT + RT + START",
+      "keys": "META + W"
+    },
+    {
+      "combo": "RT + LT + SELECT",
+      "keys": "META + C"
+    },
+    {
+      "combo": "RT + LT + DPAD_LEFT",
+      "keys": "META + LEFT"
+    },
+    {
+      "combo": "RT + LT + DPAD_RIGHT",
+      "keys": "META + RIGHT"
+    }
+  ],
+
+  "devices": [
+    {
+      "name": "8BitDo Ultimate 2C Wireless",
+      "enabled": true,
+      "mapping": {
+        "BTN_SOUTH": "BTN_EAST",
+        "BTN_EAST": "BTN_SOUTH",
+        "BTN_NORTH": "BTN_WEST",
+        "BTN_WEST": "BTN_NORTH",
+        "BTN_TL": "BTN_TL",
+        "BTN_TR": "BTN_TR",
+        "BTN_SELECT": "BTN_SELECT",
+        "BTN_START": "BTN_START",
+        "BTN_MODE": "BTN_MODE",
+        "BTN_THUMBL": "BTN_THUMBL",
+        "BTN_THUMBR": "BTN_THUMBR",
+
+        "ABS_X": "ABS_X",
+        "ABS_Y": "ABS_Y",
+        "ABS_Z": "ABS_RX",
+        "ABS_RZ": "ABS_RY",
+        "ABS_BRAKE": "ABS_Z",
+        "ABS_GAS": "ABS_RZ",
+        "ABS_HAT0X": "ABS_HAT0X",
+        "ABS_HAT0Y": "ABS_HAT0Y"
+      },
+      "invert_axes": []
+    },
+    {
+      "name": "Sunshine (libvirtualhid) Generic Controller",
+      "enabled": true,
+      "mapping": {
+        "BTN_SOUTH": "BTN_EAST",
+        "BTN_EAST": "BTN_SOUTH",
+        "BTN_NORTH": "BTN_WEST",
+        "BTN_WEST": "BTN_NORTH",
+        "BTN_TL": "BTN_TL",
+        "BTN_TR": "BTN_TR",
+        "BTN_SELECT": "BTN_SELECT",
+        "BTN_START": "BTN_START",
+        "BTN_MODE": "BTN_MODE",
+        "BTN_THUMBL": "BTN_THUMBL",
+        "BTN_THUMBR": "BTN_THUMBR",
+
+        "ABS_X": "ABS_X",
+        "ABS_Y": "ABS_Y",
+        "ABS_RX": "ABS_RX",
+        "ABS_RY": "ABS_RY",
+        "ABS_Z": "ABS_Z",
+        "ABS_RZ": "ABS_RZ",
+        "ABS_HAT0X": "ABS_HAT0X",
+        "ABS_HAT0Y": "ABS_HAT0Y"
+      },
+      "invert_axes": []
+    },
+    {
+      "name": "Wireless Controller",
+      "enabled": true,
+      "mapping": {
+        "BTN_SOUTH": "BTN_EAST",
+        "BTN_EAST": "BTN_SOUTH",
+        "BTN_WEST": "BTN_WEST",
+        "BTN_NORTH": "BTN_NORTH",
+        "BTN_TL": "BTN_TL",
+        "BTN_TR": "BTN_TR",
+        "BTN_SELECT": "BTN_SELECT",
+        "BTN_START": "BTN_START",
+        "BTN_MODE": "BTN_MODE",
+        "BTN_THUMBL": "BTN_THUMBL",
+        "BTN_THUMBR": "BTN_THUMBR",
+
+        "ABS_X": "ABS_X",
+        "ABS_Y": "ABS_Y",
+        "ABS_RX": "ABS_RX",
+        "ABS_RY": "ABS_RY",
+        "ABS_Z": "ABS_Z",
+        "ABS_RZ": "ABS_RZ",
+        "ABS_HAT0X": "ABS_HAT0X",
+        "ABS_HAT0Y": "ABS_HAT0Y"
+      },
+      "invert_axes": []
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+#include "LogWindow.h"
+#include "ScrollBar.h"
+#include "Theme.h"
+
+#include <QFontDatabase>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPainter>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QScrollBar>
+#include <QVBoxLayout>
+
+// Sin padre a propósito: una ventana "hija" se marca como diálogo (transient-for) y los gestores de
+// tiling como Krohnkite la dejan flotando. Como ventana independiente se acomoda igual que la principal.
+LogWindow::LogWindow(Theme *theme) : QWidget(nullptr, Qt::Window), m_theme(theme)
+{
+    setObjectName("Root");
+    setWindowTitle(tr("Logs"));
+    resize(760, 460);
+    setMinimumSize(380, 220);
+
+    auto *v = new QVBoxLayout(this);
+    v->setContentsMargins(16, 14, 16, 16);
+    v->setSpacing(10);
+
+    auto *head = new QHBoxLayout;
+    auto *title = new QLabel(tr("Logs"));
+    title->setObjectName("h2");
+    auto *clear = new QPushButton(tr("Clear"));
+    clear->setProperty("small", true);
+    head->addWidget(title, 1);
+    head->addWidget(clear);
+    v->addLayout(head);
+
+    m_view = new QPlainTextEdit;
+    m_view->setVerticalScrollBar(new ScrollBar(Qt::Vertical, m_view));
+    m_view->setReadOnly(true);
+    m_view->setMaximumBlockCount(5000);
+    m_view->setLineWrapMode(QPlainTextEdit::NoWrap);
+    m_view->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    v->addWidget(m_view, 1);
+
+    connect(clear, &QPushButton::clicked, m_view, &QPlainTextEdit::clear);
+    connect(m_theme, &Theme::changed, this, &LogWindow::applyTheme);
+    applyTheme();
+}
+
+void LogWindow::appendLine(const QString &line)
+{
+    QScrollBar *sb = m_view->verticalScrollBar();
+    const bool atBottom = sb->value() >= sb->maximum() - 2;
+    m_view->appendPlainText(line);
+    if (atBottom) sb->setValue(sb->maximum());
+}
+
+void LogWindow::applyTheme()
+{
+    const QColor fg = m_theme->foreground();
+    const QString extra = QString(R"(
+#Root QPlainTextEdit {
+    color: %1; background: rgba(%2,%3,%4,18); border: 1px solid rgba(%2,%3,%4,30);
+    border-radius: 6px; padding: 6px; selection-background-color: %5; selection-color: %6;
+})").arg(fg.name()).arg(fg.red()).arg(fg.green()).arg(fg.blue()).arg(Theme::accent().name()).arg(Theme::onAccent().name());
+
+    // Under the scroll bar sits the text area: opaque window color + the 18/255 tint of its background rule.
+    const QColor base = m_theme->color();
+    const double a = 18.0 / 255.0;
+    setProperty(ScrollBar::kBackdropProperty,
+                QColor(qRound(base.red() * (1 - a) + fg.red() * a), qRound(base.green() * (1 - a) + fg.green() * a),
+                       qRound(base.blue() * (1 - a) + fg.blue() * a)));
+
+    const QString css = m_theme->styleSheet() + extra;
+    if (css != m_appliedCss) {
+        m_appliedCss = css;
+        setStyleSheet(css);
+    }
+    update();
+}
+
+void LogWindow::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.fillRect(rect(), m_theme->color());   // fondo opaco: los logs se leen mejor
+}

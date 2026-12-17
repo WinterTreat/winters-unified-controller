@@ -1,0 +1,79 @@
+#pragma once
+#include <QHash>
+#include <QObject>
+#include <QProcess>
+#include <QSet>
+#include <QString>
+#include <QTimer>
+
+// Controls the systemd service winters-unified-controller.service, which runs
+// winters-unified-controller.py as root.
+//
+//  * The unit file is created (or rewritten if its content is outdated, e.g. the folder was moved)
+//    on demand, in a single pkexec call that also does daemon-reload + enable + restart.
+//  * Start / restart / stop of an already installed unit go through plain `systemctl`, which asks
+//    polkit by itself (and polkit remembers the authentication for a few minutes).
+//  * The state is polled with `systemctl show`, so it also follows changes made outside the app
+//    (autostart at boot, crashes, `systemctl stop` from a terminal...).
+//  * Logs come from `journalctl -f` limited to the current service invocation. They also tell which
+//    controllers are captured:
+//        "[+] <name> (/dev/input/eventN) -> <virtual>"  -> controller captured
+//        "[-] Disconnected: /dev/input/eventN"          -> controller released
+//
+// The service is independent from the app: closing the app does NOT stop it.
+class ServiceController : public QObject {
+    Q_OBJECT
+public:
+    enum State { Stopped, Starting, Running, Stopping };
+    Q_ENUM(State)
+
+    static constexpr const char *kServiceName = "winters-unified-controller.service";
+
+    explicit ServiceController(QObject *parent = nullptr);
+    ~ServiceController() override;
+
+    State state() const { return m_state; }
+    QSet<QString> connectedNames() const;   // normalized names (InputProbe::normalize)
+
+    // winters-unified-controller.py, which must be in the same folder as the executable.
+    static QString findScript();
+    // Is a winters-unified-controller.py running outside the service?
+    static bool externalInstanceRunning();
+
+    void start(const QString &script, const QString &config);    // installs the unit if needed
+    void restart(const QString &script, const QString &config);  // idem
+    void stop();
+
+signals:
+    void stateChanged(ServiceController::State state);
+    void logLine(const QString &line);
+    void connectedChanged();
+    void invocationStarted();   // a new run of the service began (start or restart): it has just read controllers.json
+    void commandFailed(const QString &output);   // systemctl / pkexec failed (not counting a cancelled authentication)
+
+private:
+    static QString unitPath();
+    static QString unitContent(const QString &script, const QString &config);
+    void runChange(const QString &action, const QString &script, const QString &config);
+    void runCommand(const QString &program, const QStringList &args, State whileBusy);
+    void refresh();
+    void onShowFinished();
+    void applyState();
+    void attachJournal(const QString &invocation);
+    void detachJournal();
+    void onJournalReadyRead();
+    void handleLine(const QString &line);
+
+    QProcess *m_cmd;       // pkexec / systemctl start|stop|restart
+    QProcess *m_show;      // systemctl show
+    QProcess *m_journal;   // journalctl -f
+    QTimer m_poll;
+    State m_state = Stopped;      // what the UI sees
+    State m_sysState = Stopped;   // what systemd says
+    State m_busyState = Stopped;
+    bool m_busy = false;
+    bool m_warnedJournal = false;
+    QString m_invocation;
+    QByteArray m_buf;
+    QHash<QString, QString> m_paths;   // /dev/input/eventN -> normalized name
+};

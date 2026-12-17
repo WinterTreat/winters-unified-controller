@@ -1,0 +1,456 @@
+#include "ControllerMonitor.h"
+#include "ConfigStore.h"
+#include "InputProbe.h"
+
+#include <QDebug>
+#include <QDir>
+#include <QFile>
+#include <QHash>
+#include <QPair>
+#include <QRegularExpression>
+#include <QSocketNotifier>
+#include <QTimer>
+
+#include <cerrno>
+#include <fcntl.h>
+#include <linux/input.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+namespace {
+
+// ---- The virtual controller's profile (same as winters-unified-controller.py) -------------------------------
+
+struct Range { int min, max; };
+
+const QHash<int, Range> &virtualRanges()
+{
+    static const QHash<int, Range> v = {
+        {ABS_X, {-32768, 32767}}, {ABS_Y, {-32768, 32767}}, {ABS_RX, {-32768, 32767}}, {ABS_RY, {-32768, 32767}},
+        {ABS_Z, {0, 255}}, {ABS_RZ, {0, 255}}, {ABS_HAT0X, {-1, 1}}, {ABS_HAT0Y, {-1, 1}},
+    };
+    return v;
+}
+
+// CONTROL_ALIASES of the script: a control is a button, or one side of an axis.
+struct Control { const char *name; bool isKey; int code; int dir; };
+
+const QVector<Control> &controls()
+{
+    static const QVector<Control> v = {
+        {"LT", false, ABS_Z, 1}, {"RT", false, ABS_RZ, 1},
+        {"LB", true, BTN_TL, 0}, {"RB", true, BTN_TR, 0},
+        {"L3", true, BTN_THUMBL, 0}, {"R3", true, BTN_THUMBR, 0},
+        {"START", true, BTN_START, 0}, {"SELECT", true, BTN_SELECT, 0}, {"GUIDE", true, BTN_MODE, 0},
+        {"SOUTH", true, BTN_SOUTH, 0}, {"EAST", true, BTN_EAST, 0}, {"NORTH", true, BTN_NORTH, 0}, {"WEST", true, BTN_WEST, 0},
+        {"DPAD_UP", false, ABS_HAT0Y, -1}, {"DPAD_DOWN", false, ABS_HAT0Y, 1},
+        {"DPAD_LEFT", false, ABS_HAT0X, -1}, {"DPAD_RIGHT", false, ABS_HAT0X, 1},
+        {"LS_UP", false, ABS_Y, -1}, {"LS_DOWN", false, ABS_Y, 1},
+        {"LS_LEFT", false, ABS_X, -1}, {"LS_RIGHT", false, ABS_X, 1},
+        {"RS_UP", false, ABS_RY, -1}, {"RS_DOWN", false, ABS_RY, 1},
+        {"RS_LEFT", false, ABS_RX, -1}, {"RS_RIGHT", false, ABS_RX, 1},
+    };
+    return v;
+}
+
+// ---- Names of the evdev codes that a "mapping" can use ------------------------------------------------------
+
+using Code = QPair<int, int>;   // (EV_KEY | EV_ABS, code)
+
+#define C_ABS(n) {#n, {EV_ABS, n}}
+#define C_BTN(n) {#n, {EV_KEY, n}}
+
+const QHash<QString, Code> &codeTable()
+{
+    static const QHash<QString, Code> v = {
+        C_ABS(ABS_X), C_ABS(ABS_Y), C_ABS(ABS_Z), C_ABS(ABS_RX), C_ABS(ABS_RY), C_ABS(ABS_RZ),
+        C_ABS(ABS_THROTTLE), C_ABS(ABS_RUDDER), C_ABS(ABS_WHEEL), C_ABS(ABS_GAS), C_ABS(ABS_BRAKE),
+        C_ABS(ABS_HAT0X), C_ABS(ABS_HAT0Y), C_ABS(ABS_HAT1X), C_ABS(ABS_HAT1Y),
+        C_ABS(ABS_HAT2X), C_ABS(ABS_HAT2Y), C_ABS(ABS_HAT3X), C_ABS(ABS_HAT3Y),
+        C_ABS(ABS_PRESSURE), C_ABS(ABS_DISTANCE), C_ABS(ABS_TILT_X), C_ABS(ABS_TILT_Y), C_ABS(ABS_MISC),
+        C_BTN(BTN_SOUTH), C_BTN(BTN_EAST), C_BTN(BTN_NORTH), C_BTN(BTN_WEST), C_BTN(BTN_C), C_BTN(BTN_Z),
+        C_BTN(BTN_A), C_BTN(BTN_B), C_BTN(BTN_X), C_BTN(BTN_Y),
+        C_BTN(BTN_TL), C_BTN(BTN_TR), C_BTN(BTN_TL2), C_BTN(BTN_TR2),
+        C_BTN(BTN_SELECT), C_BTN(BTN_START), C_BTN(BTN_MODE), C_BTN(BTN_THUMBL), C_BTN(BTN_THUMBR),
+        C_BTN(BTN_DPAD_UP), C_BTN(BTN_DPAD_DOWN), C_BTN(BTN_DPAD_LEFT), C_BTN(BTN_DPAD_RIGHT),
+        C_BTN(BTN_TRIGGER), C_BTN(BTN_THUMB), C_BTN(BTN_THUMB2), C_BTN(BTN_TOP), C_BTN(BTN_TOP2),
+        C_BTN(BTN_PINKIE), C_BTN(BTN_BASE), C_BTN(BTN_BASE2), C_BTN(BTN_BASE3), C_BTN(BTN_BASE4),
+        C_BTN(BTN_BASE5), C_BTN(BTN_BASE6), C_BTN(BTN_DEAD),
+        C_BTN(BTN_GEAR_DOWN), C_BTN(BTN_GEAR_UP),
+        C_BTN(BTN_TRIGGER_HAPPY1), C_BTN(BTN_TRIGGER_HAPPY2), C_BTN(BTN_TRIGGER_HAPPY3), C_BTN(BTN_TRIGGER_HAPPY4),
+        C_BTN(BTN_TRIGGER_HAPPY5), C_BTN(BTN_TRIGGER_HAPPY6), C_BTN(BTN_TRIGGER_HAPPY7), C_BTN(BTN_TRIGGER_HAPPY8),
+        C_BTN(BTN_TRIGGER_HAPPY9), C_BTN(BTN_TRIGGER_HAPPY10), C_BTN(BTN_TRIGGER_HAPPY11), C_BTN(BTN_TRIGGER_HAPPY12),
+        C_BTN(BTN_TRIGGER_HAPPY13), C_BTN(BTN_TRIGGER_HAPPY14), C_BTN(BTN_TRIGGER_HAPPY15), C_BTN(BTN_TRIGGER_HAPPY16),
+    };
+    return v;
+}
+
+bool isAbs(const Code &c) { return c.first == EV_ABS; }
+
+// Code -> name, for the raw capture. Some evdev names share a number (BTN_A = BTN_SOUTH, BTN_X = BTN_NORTH...):
+// the BTN_SOUTH/EAST/NORTH/WEST spelling wins, otherwise the alphabetically first one (deterministic).
+const QHash<Code, QString> &codeNames()
+{
+    static const QHash<Code, QString> v = [] {
+        const QSet<QString> preferred = {"BTN_SOUTH", "BTN_EAST", "BTN_NORTH", "BTN_WEST"};
+        QHash<Code, QString> m;
+        for (auto it = codeTable().cbegin(); it != codeTable().cend(); ++it) {
+            const auto cur = m.constFind(it.value());
+            if (cur == m.cend()) { m.insert(it.value(), it.key()); continue; }
+            if (preferred.contains(*cur)) continue;
+            if (preferred.contains(it.key()) || it.key() < *cur) m.insert(it.value(), it.key());
+        }
+        return m;
+    }();
+    return v;
+}
+
+}  // namespace
+
+// What we need to know about one device to read it.
+struct DeviceInfoRef {
+    bool isVirtual = false;
+    bool isRaw = false;         // report raw codes (startRaw)
+    QHash<Code, Code> table;    // physical -> virtual (physical devices only)
+    QSet<Code> invert;
+};
+
+struct ControllerMonitor::Source {
+    int fd = -1;
+    QSocketNotifier *notifier = nullptr;
+    DeviceInfoRef ref;
+    QHash<int, input_absinfo> srcAbs;      // physical axes that the mapping uses
+    QHash<int, int> axisPressed;           // axis -> button state (to send only changes)
+    QSet<int> vkeys;                       // virtual buttons that are down
+    QHash<int, int> vaxes;                 // virtual axes' values
+    QSet<QString> active;                  // controls this source holds down right now
+    QHash<int, input_absinfo> rawAbs;      // raw mode: every axis the device has (with its resting value)
+    QHash<int, int> rawAbsValue;           // raw mode: latest value of those axes
+    QSet<int> rawKeys;                     // raw mode: buttons that are down
+    bool dead = false;                     // closed by stop(); freed later (stop() can run from inside onReadable)
+};
+
+ControllerMonitor::ControllerMonitor(ConfigStore *store, QObject *parent) : QObject(parent), m_store(store) {}
+
+ControllerMonitor::~ControllerMonitor()
+{
+    stop();
+    qDeleteAll(m_dead);
+}
+
+// A control's release usually ends a capture, and the capture calls stop() from inside the signal we are emitting
+// while reading that very source. So the devices are closed right away, but the objects are freed afterwards.
+void ControllerMonitor::stop()
+{
+    for (Source *s : std::as_const(m_sources)) {
+        s->dead = true;
+        s->notifier->setEnabled(false);
+        s->notifier->deleteLater();
+        s->notifier = nullptr;
+        if (s->fd >= 0) ::close(s->fd);
+        s->fd = -1;
+        m_dead.push_back(s);
+    }
+    m_sources.clear();
+    m_down.clear();
+    if (!m_dead.isEmpty())
+        QTimer::singleShot(0, this, [this] { qDeleteAll(m_dead); m_dead.clear(); });
+}
+
+int ControllerMonitor::start()
+{
+    stop();
+    m_raw = false;
+    m_denied = 0;
+    m_virtualPresent = false;
+
+    // Which devices do we care about?
+    const QString virt = InputProbe::normalize(m_store->virtualName());
+    QHash<QString, DeviceInfoRef> wanted;   // normalized name -> how to read it
+    DeviceInfoRef v;
+    v.isVirtual = true;
+    wanted.insert(virt, v);
+
+    for (int i = 0; i < m_store->count(); ++i) {
+        const DeviceInfo d = m_store->device(i);
+        if (!d.enabled) continue;   // the script ignores disabled controllers
+        const QString key = InputProbe::normalize(d.name);
+        if (key == virt) continue;
+        DeviceInfoRef r;
+        for (const MapRow &row : d.rows) {
+            const auto src = codeTable().constFind(row.src.trimmed().toUpper());
+            const auto dst = codeTable().constFind(row.dst.trimmed().toUpper());
+            if (src == codeTable().cend() || dst == codeTable().cend()) continue;
+            r.table.insert(src.value(), dst.value());
+            if (row.invert) r.invert.insert(src.value());
+        }
+        if (!r.table.isEmpty()) wanted.insert(key, r);
+    }
+
+    return scan(wanted, true, QString("\"%1\" (%2:%3)").arg(m_store->virtualName())
+                                                       .arg(m_store->virtualVendor(), 4, 16, QChar('0'))
+                                                       .arg(m_store->virtualProduct(), 4, 16, QChar('0')));
+}
+
+int ControllerMonitor::startRaw(const QString &deviceName)
+{
+    stop();
+    m_denied = 0;
+    m_virtualPresent = false;
+    m_raw = true;
+    DeviceInfoRef r;
+    r.isRaw = true;
+    QHash<QString, DeviceInfoRef> wanted;
+    wanted.insert(InputProbe::normalize(deviceName), r);
+    return scan(wanted, false, QString("\"%1\"").arg(deviceName));
+}
+
+int ControllerMonitor::scan(const QHash<QString, DeviceInfoRef> &wanted, bool vendorFallback, const QString &lookingFor)
+{
+    // The device nodes are found in two independent ways, so that one oddity of either does not hide the virtual
+    // controller: /sys/class/input/eventN/device (name + bus/vendor/product, readable by everybody) and
+    // /proc/bus/input/devices (name + handlers). A device is ours if its name is one we want, or, for the virtual
+    // controller, if its vendor:product is the configured one (the name may differ in spacing or quote characters).
+    const int wantVendor = m_store->virtualVendor(), wantProduct = m_store->virtualProduct();
+    QSet<int> seen, listed;
+    QStringList listing;
+    auto consider = [&](int event, const QString &name, int vendor, int product) {
+        if (event < 0 || seen.contains(event)) return;
+        if (!listed.contains(event)) {
+            listed.insert(event);
+            listing << QString("event%1 \"%2\"").arg(event).arg(name);
+        }
+        DeviceInfoRef ref;
+        const auto it = wanted.constFind(InputProbe::normalize(name));
+        if (it != wanted.cend()) {
+            ref = it.value();
+        } else if (vendorFallback && vendor >= 0 && wantVendor >= 0 && vendor == wantVendor && product == wantProduct) {
+            ref.isVirtual = true;
+        } else {
+            return;
+        }
+        seen.insert(event);
+        if (ref.isVirtual) m_virtualPresent = true;
+        openSource("/dev/input/event" + QString::number(event), ref);
+    };
+    auto readLine = [](const QString &path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readLine()).trimmed() : QString();
+    };
+
+    const QDir sys("/sys/class/input");
+    for (const QString &node : sys.entryList({"event*"}, QDir::Dirs | QDir::NoDotAndDotDot)) {
+        bool ok = false;
+        const int event = node.mid(5).toInt(&ok);
+        if (!ok) continue;
+        const QString base = sys.filePath(node) + "/device/";
+        const QString name = readLine(base + "name");
+        if (name.isEmpty()) continue;
+        const int vendor = readLine(base + "id/vendor").toInt(&ok, 16);
+        const int vendorOk = ok ? vendor : -1;
+        const int product = readLine(base + "id/product").toInt(&ok, 16);
+        consider(event, name, vendorOk, ok ? product : -1);
+    }
+
+    static const QRegularExpression eventRe(R"(\bevent(\d+)\b)");
+    for (const InputProbe::Entry &e : InputProbe::entries()) {
+        const auto m = eventRe.match(e.handlers);
+        if (m.hasMatch()) consider(m.captured(1).toInt(), e.name, -1, -1);
+    }
+
+    if (m_sources.isEmpty()) {
+        m_diagnostics = QString("looking for %1; input devices seen: %2")
+                            .arg(lookingFor)
+                            .arg(listing.isEmpty() ? QString("none") : listing.join(", "));
+    } else {
+        m_diagnostics.clear();
+    }
+    return m_sources.size();
+}
+
+void ControllerMonitor::openSource(const QString &devPath, const DeviceInfoRef &ref)
+{
+    const int fd = ::open(devPath.toLocal8Bit().constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {   // no permission (hidden by the service) or gone: nothing to read here
+        if (errno == EACCES || errno == EPERM) ++m_denied;
+        return;
+    }
+
+    auto *s = new Source;
+    s->fd = fd;
+    s->ref = ref;
+    if (ref.isRaw) {
+        for (auto it = codeTable().cbegin(); it != codeTable().cend(); ++it) {
+            if (!isAbs(it.value())) continue;
+            input_absinfo info{};
+            if (ioctl(fd, EVIOCGABS(it.value().second), &info) == 0 && info.maximum != info.minimum) {
+                s->rawAbs.insert(it.value().second, info);
+                s->rawAbsValue.insert(it.value().second, info.value);
+            }
+        }
+    } else if (!ref.isVirtual) {
+        // Axis ranges of the physical device; mapped codes it does not have are simply never sent.
+        for (auto it = ref.table.cbegin(); it != ref.table.cend(); ++it) {
+            if (!isAbs(it.key())) continue;
+            input_absinfo info{};
+            if (ioctl(fd, EVIOCGABS(it.key().second), &info) == 0 && info.maximum != info.minimum)
+                s->srcAbs.insert(it.key().second, info);
+        }
+    }
+    s->notifier = new QSocketNotifier(fd, QSocketNotifier::Read, this);
+    connect(s->notifier, &QSocketNotifier::activated, this, [this, s] { onReadable(s); });
+    m_sources.push_back(s);
+}
+
+// Which controls does this source hold down? (same test as ShortcutEngine._active, with a little hysteresis so that
+// a stick resting right at the threshold does not flicker). Called at every SYN_REPORT, so a press and release that
+// arrive in the same read are both seen.
+void ControllerMonitor::evaluate(Source *s)
+{
+    if (s->ref.isRaw) { evaluateRaw(s); return; }
+    const double thr = m_store->analogThreshold();
+    QSet<QString> now;
+    for (const Control &c : controls()) {
+        const QString name = QString::fromLatin1(c.name);
+        if (c.isKey) {
+            if (s->vkeys.contains(c.code)) now.insert(name);
+            continue;
+        }
+        const Range r = virtualRanges().value(c.code);
+        if ((c.dir > 0 && r.max <= 0) || (c.dir < 0 && r.min >= 0)) continue;
+        const double value = s->vaxes.value(c.code, 0);
+        const double limit = c.dir > 0 ? r.max : r.min;
+        const double need = s->active.contains(name) ? thr * 0.8 : thr;
+        if (value / limit >= need) now.insert(name);
+    }
+    if (now != s->active) {
+        s->active = now;
+        recompute();
+    }
+}
+
+// Raw mode: a button is "pressed" while it is down; an axis while it is far enough from its resting position
+// (a stick in either direction, a trigger pulled, a hat pushed). Reported by evdev name.
+void ControllerMonitor::evaluateRaw(Source *s)
+{
+    const double thr = m_store->analogThreshold();
+    QSet<QString> now;
+    for (int code : std::as_const(s->rawKeys)) {
+        const QString n = codeNames().value(Code(EV_KEY, code));
+        if (!n.isEmpty()) now.insert(n);
+    }
+    for (auto it = s->rawAbs.cbegin(); it != s->rawAbs.cend(); ++it) {
+        const QString n = codeNames().value(Code(EV_ABS, it.key()));
+        if (n.isEmpty()) continue;
+        const input_absinfo &a = it.value();
+        const double travel = qMax(a.value - a.minimum, a.maximum - a.value);   // farthest the axis can go from rest
+        if (travel <= 0) continue;
+        const double dev = qAbs(double(s->rawAbsValue.value(it.key(), a.value) - a.value)) / travel;
+        if (dev >= (s->active.contains(n) ? thr * 0.8 : thr)) now.insert(n);
+    }
+    if (now != s->active) {
+        s->active = now;
+        recompute();
+    }
+}
+
+void ControllerMonitor::onReadable(Source *s)
+{
+    if (s->dead) return;
+    input_event ev[64];
+    for (;;) {
+        const ssize_t n = ::read(s->fd, ev, sizeof(ev));
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            if (errno != EAGAIN) s->notifier->setEnabled(false);   // device unplugged
+            break;
+        }
+        if (n == 0) break;
+        for (size_t i = 0; i < size_t(n) / sizeof(input_event); ++i) {
+            const input_event &e = ev[i];
+            if (e.type == EV_SYN) {
+                if (e.code == SYN_REPORT) {
+                    evaluate(s);
+                    if (s->dead) return;   // a listener stopped us while handling that
+                }
+                continue;
+            }
+            if (e.type != EV_KEY && e.type != EV_ABS) continue;
+
+            if (s->ref.isRaw) {       // raw capture: just remember the state, evaluateRaw() decides at SYN_REPORT
+                if (e.type == EV_KEY) { if (e.value) s->rawKeys.insert(e.code); else s->rawKeys.remove(e.code); }
+                else if (s->rawAbs.contains(e.code)) s->rawAbsValue[e.code] = e.value;
+                continue;
+            }
+            if (s->ref.isVirtual) {   // already virtual codes
+                if (e.type == EV_KEY) { if (e.value) s->vkeys.insert(e.code); else s->vkeys.remove(e.code); }
+                else s->vaxes[e.code] = e.value;
+                continue;
+            }
+
+            // Physical device: same translation as Mapper.translate() in the script
+            const Code in(e.type, e.code);
+            const auto dst = s->ref.table.constFind(in);
+            if (dst == s->ref.table.cend()) continue;
+            const int dtype = dst->first, dcode = dst->second;
+
+            if (e.type == EV_KEY) {
+                if (dtype == EV_KEY) {                                         // button -> button
+                    if (e.value) s->vkeys.insert(dcode); else s->vkeys.remove(dcode);
+                } else if (virtualRanges().contains(dcode)) {                  // button -> axis
+                    const Range r = virtualRanges().value(dcode);
+                    s->vaxes[dcode] = e.value ? r.max : r.min;
+                }
+                continue;
+            }
+            const auto src = s->srcAbs.constFind(e.code);
+            if (src == s->srcAbs.cend()) continue;
+            if (dtype == EV_KEY) {                                             // axis -> button
+                const int pressed = e.value >= src->minimum + (src->maximum - src->minimum) / 2 ? 1 : 0;
+                if (s->axisPressed.value(e.code, -1) == pressed) continue;
+                s->axisPressed[e.code] = pressed;
+                if (pressed) s->vkeys.insert(dcode); else s->vkeys.remove(dcode);
+            } else if (virtualRanges().contains(dcode)) {                      // axis -> axis (normalized)
+                const Range r = virtualRanges().value(dcode);
+                double ratio = double(e.value - src->minimum) / double(src->maximum - src->minimum);
+                if (s->ref.invert.contains(in)) ratio = 1.0 - ratio;
+                s->vaxes[dcode] = qRound(r.min + ratio * (r.max - r.min));
+            }
+        }
+    }
+}
+
+void ControllerMonitor::recompute()
+{
+    QSet<QString> all;
+    for (const Source *s : std::as_const(m_sources)) all.unite(s->active);
+
+    if (m_raw) {
+        // Raw codes: presses first, then releases (both sorted, so the order is predictable). A listener may call
+        // stop() from inside a signal; then there is nothing left to report.
+        QStringList pressed, released;
+        for (const QString &n : std::as_const(all)) if (!m_down.contains(n)) pressed << n;
+        for (const QString &n : std::as_const(m_down)) if (!all.contains(n)) released << n;
+        pressed.sort();
+        released.sort();
+        for (const QString &n : std::as_const(pressed)) {
+            if (m_sources.isEmpty()) return;
+            m_down.insert(n);
+            emit rawPressed(n);
+        }
+        for (const QString &n : std::as_const(released)) {
+            if (m_sources.isEmpty()) return;
+            m_down.remove(n);
+            emit rawReleased(n);
+        }
+        return;
+    }
+
+    // Keep the order of the controls stable so the signals come in a predictable order.
+    for (const Control &c : controls()) {
+        const QString name = QString::fromLatin1(c.name);
+        const bool was = m_down.contains(name), is = all.contains(name);
+        if (is && !was) { m_down.insert(name); emit controlPressed(name); }
+        else if (!is && was) { m_down.remove(name); emit controlReleased(name); }
+    }
+}
