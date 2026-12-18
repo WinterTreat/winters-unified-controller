@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Winter's Unified Controller - uninstaller. Removes the app, the service AND your configuration.
+# Winter's Unified Controller - uninstaller. Removes the app and the service (your configuration is kept).
 #
 #     ./uninstall.sh [-y]        (-y: do not ask for confirmation)
 #
 # It does not depend on the project folder, so it also works after you delete it.
 # It does not remove the packages installed as dependencies (qt6-base, sdl3, python-evdev...).
+# Your configuration in ~/.config/winters-unified-controller is NOT touched.
 set -euo pipefail
 
 PREFIX="${PREFIX:-/usr/local}"
@@ -21,8 +22,8 @@ info() { echo "==> $*"; }
 
 [ "$(id -u)" -ne 0 ] || die "run this as your normal user, not as root (sudo is requested when needed)."
 command -v sudo >/dev/null || die "sudo is required."
-# Safety net before any rm -rf on a path built from $HOME.
-case "$CONFIG_DIR" in */"$APP") ;; *) die "unexpected config path: $CONFIG_DIR" ;; esac
+# Safety net before the rm -rf on a path built from $HOME.
+case "$CACHE_DIR" in */"$APP") ;; *) die "unexpected cache path: $CACHE_DIR" ;; esac
 
 ASSUME_YES=0
 case "${1:-}" in -y|--yes) ASSUME_YES=1 ;; esac
@@ -33,8 +34,8 @@ This will remove:
   - $PREFIX/bin/$GUI_BIN
   - $PREFIX/lib/$APP/
   - the menu entry and the icon
-  - YOUR CONFIGURATION: $CONFIG_DIR (controllers.json, settings.json, custom icon)
   - $CACHE_DIR
+Your configuration in $CONFIG_DIR will be kept.
 MSG
 if [ "$ASSUME_YES" -ne 1 ]; then
     read -r -p "Continue? [y/N] " ans
@@ -60,7 +61,8 @@ sudo rm -f  "$PREFIX/share/icons/hicolor/scalable/apps/$GUI_BIN.svg"
 sudo rm -f  "$POLKIT_DIR/49-$APP.rules"   # only exists if you enabled "no password" later on
 command -v update-desktop-database >/dev/null && sudo update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
 
-info "Removing your configuration"
-rm -rf "$CONFIG_DIR" "$CACHE_DIR"
+info "Removing cache"
+rm -rf "$CACHE_DIR"
 
-info "Uninstalled."
+info "Uninstalled. Your configuration was kept in $CONFIG_DIR"
+echo "    To delete it too:  rm -rf \"$CONFIG_DIR\""
