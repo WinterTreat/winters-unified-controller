@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Winter's Unified Controller
+Comment=Merge several game controllers into one virtual controller
+Exec=winters-unified-controller-gui
+Icon=winters-unified-controller-gui
+Terminal=false
+Categories=Settings;HardwareSettings;Utility;
+Keywords=gamepad;controller;joystick;input;
+StartupWMClass=winters-unified-controller-gui

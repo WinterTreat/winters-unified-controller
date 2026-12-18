@@ -47,7 +47,7 @@ private:
     void toggleCapture();
     void startCapture();
     void restartCapture();
-    bool checkServiceFiles(QString *script);
+    bool checkServiceFiles();
     void confirmDelete(int index);
     // Reordering by dragging a card onto another one.
     void startCardDrag(int index, const QPoint &grabbedAt);

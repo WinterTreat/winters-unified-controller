@@ -92,7 +92,7 @@ void Theme::resetAccent() { setAccent(QColor(kDefaultAccent)); }
 
 QString Theme::customGamepadSvgPath()
 {
-    return QDir(QCoreApplication::applicationDirPath()).filePath("gamepad-custom.svg");
+    return QDir(AppSettings::configDir()).filePath("gamepad-custom.svg");
 }
 
 static bool validSvg(const QByteArray &data)
@@ -137,7 +137,7 @@ bool Theme::setCustomGamepadSvg(const QString &sourceFile, QString *error)
     if (QFileInfo(sourceFile).canonicalFilePath() != QFileInfo(dest).canonicalFilePath()) {
         QSaveFile out(dest);   // atomic: a failure never leaves a half-written icon
         if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit())
-            return fail(QObject::tr("Could not save a copy next to the executable (%1): %2")
+            return fail(QObject::tr("Could not save a copy in the config folder (%1): %2")
                             .arg(QDir::toNativeSeparators(dest), out.errorString()));
     }
     m_settings->setValue("gamepad/custom_name", QFileInfo(sourceFile).fileName());

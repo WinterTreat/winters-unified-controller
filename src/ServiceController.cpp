@@ -1,8 +1,6 @@
 #include "ServiceController.h"
 #include "InputProbe.h"
 
-#include <QCoreApplication>
-#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -10,18 +8,6 @@
 
 #include <grp.h>
 #include <unistd.h>
-
-static const QString kUnitDir = QStringLiteral("/etc/systemd/system");
-
-// ExecStart quoting: "..." with \ and " escaped, and % / $ doubled (systemd expands them).
-static QString systemdQuote(QString s)
-{
-    s.replace('\\', "\\\\");
-    s.replace('"', "\\\"");
-    s.replace('%', "%%");
-    s.replace('$', "$$");
-    return '"' + s + '"';
-}
 
 // Can this user read the system journal? (Heuristic: member of one of the groups that can.)
 static bool canReadSystemJournal()
@@ -86,11 +72,10 @@ QSet<QString> ServiceController::connectedNames() const
     return s;
 }
 
-QString ServiceController::findScript()
+bool ServiceController::unitInstalled()
 {
-    // Mandatory: the .py lives in the same folder as the executable.
-    const QString p = QDir(QCoreApplication::applicationDirPath()).filePath("winters-unified-controller.py");
-    return QFile::exists(p) ? QDir::cleanPath(p) : QString();
+    return QFile::exists(QStringLiteral("/etc/systemd/system/") + QLatin1String(kServiceName))
+        || QFile::exists(QStringLiteral("/usr/lib/systemd/system/") + QLatin1String(kServiceName));
 }
 
 bool ServiceController::externalInstanceRunning()
@@ -98,36 +83,14 @@ bool ServiceController::externalInstanceRunning()
     return QProcess::execute("pgrep", {"-f", "python.*winters-unified-controller\\.py"}) == 0;
 }
 
-QString ServiceController::unitPath()
+void ServiceController::start()
 {
-    return kUnitDir + '/' + kServiceName;
+    runChange("start");
 }
 
-QString ServiceController::unitContent(const QString &script, const QString &config)
+void ServiceController::restart()
 {
-    const QString python = QFile::exists("/usr/bin/python") ? "/usr/bin/python" : "/usr/bin/python3";
-    return QString("[Unit]\n"
-                   "Description=Winter's Unified Controller Autostart\n"
-                   "After=graphical.target\n"
-                   "\n"
-                   "[Service]\n"
-                   "ExecStart=%1 %2 %3\n"
-                   "Restart=on-failure\n"
-                   "RestartSec=5\n"
-                   "\n"
-                   "[Install]\n"
-                   "WantedBy=graphical.target\n")
-        .arg(python, systemdQuote(script), systemdQuote(config));
-}
-
-void ServiceController::start(const QString &script, const QString &config)
-{
-    runChange("start", script, config);
-}
-
-void ServiceController::restart(const QString &script, const QString &config)
-{
-    runChange("restart", script, config);
+    runChange("restart");
 }
 
 void ServiceController::stop()
@@ -137,28 +100,16 @@ void ServiceController::stop()
     runCommand("systemctl", {"stop", kServiceName}, Stopping);
 }
 
-void ServiceController::runChange(const QString &action, const QString &script, const QString &config)
+void ServiceController::runChange(const QString &action)
 {
     if (m_busy) return;
     if (action == "start" && m_state != Stopped) return;
     if (action == "restart" && m_state != Running) return;
 
-    const QString wanted = unitContent(script, config);
-    QFile f(unitPath());
-    const bool upToDate = f.open(QIODevice::ReadOnly) && QString::fromUtf8(f.readAll()) == wanted;
-
-    if (upToDate) {
-        emit logLine(action == "start" ? tr("[gui] Starting service…") : tr("[gui] Restarting service…"));
-        runCommand("systemctl", {action, kServiceName}, Starting);
-        return;
-    }
-
-    // Missing or outdated unit: write it, reload, enable and (re)start it, all in ONE authentication.
-    // The unit content travels as an argument ($1), so there are no temporary files involved.
-    emit logLine(tr("[gui] Installing %1 and starting it…").arg(QString::fromLatin1(kServiceName)));
-    const QString sh = "printf '%s' \"$1\" > \"$2\" && chmod 644 \"$2\" && systemctl daemon-reload "
-                       "&& systemctl enable \"$3\" && systemctl restart \"$3\"";
-    runCommand("pkexec", {"sh", "-c", sh, "sh", wanted, unitPath(), kServiceName}, Starting);
+    // The unit is installed by install.sh (root-owned, fixed ExecStart), so the GUI only asks systemd to act on it.
+    // systemctl itself asks polkit for authentication when needed (or not, if a polkit rule allows it).
+    emit logLine(action == "start" ? tr("[gui] Starting service…") : tr("[gui] Restarting service…"));
+    runCommand("systemctl", {action, kServiceName}, Starting);
 }
 
 void ServiceController::runCommand(const QString &program, const QStringList &args, State whileBusy)

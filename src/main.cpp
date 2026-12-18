@@ -11,16 +11,13 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QIcon>
 
 static QString resolveConfig(const QString &arg)
 {
+    // Explicit path, or ~/.config/winters-unified-controller/controllers.json (the one the installed service reads).
     if (!arg.isEmpty()) return QFileInfo(arg).absoluteFilePath();
-    const QString appDir = QCoreApplication::applicationDirPath();
-    for (const QString &dir : {appDir, appDir + "/..", QDir::currentPath()}) {
-        const QString p = QDir(dir).filePath("controllers.json");
-        if (QFile::exists(p)) return QDir::cleanPath(p);
-    }
-    return QDir(QDir::currentPath()).filePath("controllers.json");
+    return QDir(AppSettings::configDir()).filePath("controllers.json");
 }
 
 int main(int argc, char *argv[])
@@ -30,13 +27,14 @@ int main(int argc, char *argv[])
     QApplication::setApplicationName("winters-unified-controller-gui");
     QApplication::setApplicationDisplayName("Winter's Unified Controller");
     QApplication::setDesktopFileName("winters-unified-controller-gui");
+    QApplication::setWindowIcon(QIcon(":/icons/winters-unified-controller-gui.svg"));
 
     QCommandLineParser parser;
     parser.setApplicationDescription("GUI for winters-unified-controller.py");
     parser.addHelpOption();
     QCommandLineOption listOpt("list-devices", "Lists the controllers detected by SDL3 and all input devices (diagnostics) and exits.");
     parser.addOption(listOpt);
-    parser.addPositionalArgument("config", "Path to controllers.json (default: next to the executable or in the current directory)");
+    parser.addPositionalArgument("config", "Path to controllers.json (default: ~/.config/winters-unified-controller/controllers.json)");
     parser.process(app);
 
     if (parser.isSet(listOpt)) {
@@ -59,7 +57,7 @@ int main(int argc, char *argv[])
     QString error;
     const bool ok = store.load(path, &error);
 
-    AppSettings settings(AppSettings::defaultPath());   // settings.json next to the executable
+    AppSettings settings(AppSettings::defaultPath());   // settings.json in ~/.config/winters-unified-controller
     Theme theme(&settings);
     MainWindow w(&store, &theme, ok ? QString() : error);
     w.show();

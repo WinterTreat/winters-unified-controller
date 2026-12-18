@@ -35,13 +35,13 @@ public:
     State state() const { return m_state; }
     QSet<QString> connectedNames() const;   // normalized names (InputProbe::normalize)
 
-    // winters-unified-controller.py, which must be in the same folder as the executable.
-    static QString findScript();
+    // Is winters-unified-controller.service installed? (install.sh puts it in /etc/systemd/system)
+    static bool unitInstalled();
     // Is a winters-unified-controller.py running outside the service?
     static bool externalInstanceRunning();
 
-    void start(const QString &script, const QString &config);    // installs the unit if needed
-    void restart(const QString &script, const QString &config);  // idem
+    void start();     // systemctl start   (authentication is up to polkit)
+    void restart();   // systemctl restart
     void stop();
 
 signals:
@@ -52,9 +52,7 @@ signals:
     void commandFailed(const QString &output);   // systemctl / pkexec failed (not counting a cancelled authentication)
 
 private:
-    static QString unitPath();
-    static QString unitContent(const QString &script, const QString &config);
-    void runChange(const QString &action, const QString &script, const QString &config);
+    void runChange(const QString &action);
     void runCommand(const QString &program, const QStringList &args, State whileBusy);
     void refresh();
     void onShowFinished();

@@ -1,5 +1,6 @@
 <RCC>
   <qresource prefix="/icons">
+    <file alias="winters-unified-controller-gui.svg">winters-unified-controller-gui.svg</file>
     <file alias="gamepad.svg">gamepad.svg</file>
     <file alias="add-controller.svg">add-controller.svg</file>
     <file alias="settings.svg">settings.svg</file>

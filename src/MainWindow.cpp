@@ -411,14 +411,13 @@ void MainWindow::toggleCapture()
     }
 }
 
-// Comprueba lo que el servicio necesita: el .py junto al ejecutable y el JSON existente.
-bool MainWindow::checkServiceFiles(QString *script)
+// Comprueba lo que el servicio necesita: la unidad de systemd instalada y el JSON existente.
+bool MainWindow::checkServiceFiles()
 {
-    *script = ServiceController::findScript();
-    if (script->isEmpty()) {
-        QMessageBox::warning(this, tr("winters-unified-controller.py not found"),
-                             tr("The executable, winters-unified-controller.py and controllers.json "
-                                "must all be in the same folder."));
+    if (!ServiceController::unitInstalled()) {
+        QMessageBox::warning(this, tr("Service not installed"),
+                             tr("%1 is not installed. Run install.sh again to install it.")
+                                 .arg(QString::fromLatin1(ServiceController::kServiceName)));
         return false;
     }
     if (!QFile::exists(m_store->path())) {
@@ -432,28 +431,25 @@ bool MainWindow::checkServiceFiles(QString *script)
 
 void MainWindow::startCapture()
 {
-    QString script;
-    if (!checkServiceFiles(&script)) return;
+    if (!checkServiceFiles()) return;
     if (ServiceController::externalInstanceRunning()) {
         QMessageBox::warning(this, tr("Capture already running"),
                              tr("A winters-unified-controller.py is already running outside the service. "
                                 "Close it before starting the service from here."));
         return;
     }
-    // Creates winters-unified-controller.service if it does not exist (or is outdated) and starts it.
-    // Authentication is up to polkit: it shows the desktop's own dialog.
+    // Starts winters-unified-controller.service. Authentication is up to polkit: it shows the desktop's own dialog.
     m_requestedConfig = m_store->fingerprint();
     m_requestedAge.start();
-    m_service->start(script, m_store->path());
+    m_service->start();
 }
 
 void MainWindow::restartCapture()
 {
-    QString script;
-    if (!checkServiceFiles(&script)) return;
+    if (!checkServiceFiles()) return;
     m_requestedConfig = m_store->fingerprint();
     m_requestedAge.start();
-    m_service->restart(script, m_store->path());
+    m_service->restart();
 }
 
 bool MainWindow::needsRestart() const

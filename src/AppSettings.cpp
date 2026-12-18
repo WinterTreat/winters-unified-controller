@@ -7,6 +7,7 @@
 #include <QJsonParseError>
 #include <QSaveFile>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStringList>
 
 static void setPath(QJsonObject &o, const QStringList &parts, int i, const QJsonValue &v)
@@ -21,9 +22,17 @@ static void setPath(QJsonObject &o, const QStringList &parts, int i, const QJson
     o[k] = child;
 }
 
+QString AppSettings::configDir()
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                        + QStringLiteral("/winters-unified-controller");
+    QDir().mkpath(dir);
+    return dir;
+}
+
 QString AppSettings::defaultPath()
 {
-    return QDir(QCoreApplication::applicationDirPath()).filePath("settings.json");
+    return QDir(configDir()).filePath("settings.json");
 }
 
 AppSettings::AppSettings(const QString &path, QObject *parent) : QObject(parent), m_path(path)
