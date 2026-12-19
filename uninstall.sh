@@ -33,6 +33,7 @@ This will remove:
   - the service $UNIT_NAME (stopped and disabled)
   - $PREFIX/bin/$GUI_BIN
   - $PREFIX/lib/$APP/
+  - the polkit rule that lets you manage the service without a password (created on first start)
   - the menu entry and the icon
   - $CACHE_DIR
 Your configuration in $CONFIG_DIR will be kept.
@@ -58,7 +59,7 @@ sudo rm -f  "$PREFIX/bin/$GUI_BIN"
 sudo rm -rf "$PREFIX/lib/$APP"
 sudo rm -f  "$PREFIX/share/applications/$GUI_BIN.desktop"
 sudo rm -f  "$PREFIX/share/icons/hicolor/scalable/apps/$GUI_BIN.svg"
-sudo rm -f  "$POLKIT_DIR/49-$APP.rules"   # only exists if you enabled "no password" later on
+sudo rm -f  "$POLKIT_DIR/49-$APP.rules"   # only exists once the service has been started from the app
 command -v update-desktop-database >/dev/null && sudo update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
 
 info "Removing cache"

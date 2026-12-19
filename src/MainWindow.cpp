@@ -3,6 +3,7 @@
 #include "ConfigStore.h"
 #include "DeviceCard.h"
 #include "EditorPage.h"
+#include "I18n.h"
 #include "Icons.h"
 #include "InputProbe.h"
 #include "LogWindow.h"
@@ -27,6 +28,7 @@
 #include <QScrollArea>
 #include <QSet>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 static constexpr int kGap = 16;
@@ -35,8 +37,8 @@ static constexpr int kBottomMargin = kSideMargin;   // the + button is the same 
 static constexpr int kFabSize = 56;       // botón + (agregar control)
 static constexpr int kBtnSize = 38;       // botones de la cabecera
 
-MainWindow::MainWindow(ConfigStore *store, Theme *theme, const QString &loadError, QWidget *parent)
-    : QWidget(parent), m_store(store), m_theme(theme)
+MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QString &loadError, QWidget *parent)
+    : QWidget(parent), m_store(store), m_theme(theme), m_i18n(i18n), m_loadError(loadError)
 {
     setWindowTitle("Winter's Unified Controller");
     setAttribute(Qt::WA_TranslucentBackground);
@@ -55,21 +57,8 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, const QString &loadErro
 
     m_service = new ServiceController(this);
     m_logs = new LogWindow(theme);   // ventana independiente (ver LogWindow.cpp)
-    m_stack->addWidget(buildMainPage(loadError));            // 0
-    m_editor = new EditorPage(store, theme);
-    m_stack->addWidget(m_editor);                            // 1
-    m_options = new OptionsPage(store, theme);
-    m_stack->addWidget(m_options);                           // 2
-    m_shortcuts = new ShortcutsPage(store, theme);
-    m_stack->addWidget(m_shortcuts);                         // 3
+    buildPages();
 
-    // Settings: restart, start/stop, logs. Shortcuts: restart, start/stop, logs, settings.
-    addHeaderButtons(m_options->headerButtons(), BtnRestart | BtnCapture | BtnLogs);
-    addHeaderButtons(m_shortcuts->headerButtons(), BtnRestart | BtnCapture | BtnLogs | BtnSettings);
-
-    connect(m_editor, &EditorPage::finished, this, [this] { m_stack->setCurrentIndex(0); });
-    connect(m_options, &OptionsPage::backRequested, this, [this] { m_stack->setCurrentIndex(0); });
-    connect(m_shortcuts, &ShortcutsPage::backRequested, this, [this] { m_stack->setCurrentIndex(0); });
     connect(m_store, &ConfigStore::changed, this, &MainWindow::rebuildCards);
     connect(m_store, &ConfigStore::saveFailed, this, [this](const QString &msg) {
         QMessageBox::critical(this, tr("Save error"), msg);
@@ -103,6 +92,63 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, const QString &loadErro
 MainWindow::~MainWindow()
 {
     delete m_logs;
+}
+
+// Pages of the stack: 0 main, 1 editor, 2 settings, 3 shortcuts. Every page gets its own header buttons.
+void MainWindow::buildPages()
+{
+    m_stack->addWidget(buildMainPage(m_loadError));          // 0
+    m_editor = new EditorPage(m_store, m_theme);
+    m_stack->addWidget(m_editor);                            // 1
+    m_options = new OptionsPage(m_store, m_theme, m_i18n);
+    m_stack->addWidget(m_options);                           // 2
+    m_shortcuts = new ShortcutsPage(m_store, m_theme);
+    m_stack->addWidget(m_shortcuts);                         // 3
+
+    // Settings: restart, start/stop, logs. Shortcuts: restart, start/stop, logs, settings.
+    addHeaderButtons(m_options->headerButtons(), BtnRestart | BtnCapture | BtnLogs);
+    addHeaderButtons(m_shortcuts->headerButtons(), BtnRestart | BtnCapture | BtnLogs | BtnSettings);
+
+    connect(m_editor, &EditorPage::finished, this, [this] { m_stack->setCurrentIndex(0); });
+    connect(m_options, &OptionsPage::backRequested, this, [this] { m_stack->setCurrentIndex(0); });
+    connect(m_shortcuts, &ShortcutsPage::backRequested, this, [this] { m_stack->setCurrentIndex(0); });
+}
+
+// The language changed: build every screen again with the new texts and come back to the one that was open.
+void MainWindow::retranslateUi()
+{
+    const int page = m_stack->currentIndex();
+    clearCardDrag();
+    // The old widgets are deleted below; nothing may keep pointing at them.
+    m_cards.clear();
+    for (auto *list : {&m_captureBtns, &m_restartBtns, &m_shortcutsBtns, &m_logsBtns, &m_settingsBtns}) list->clear();
+    while (m_stack->count()) {
+        QWidget *w = m_stack->widget(0);
+        m_stack->removeWidget(w);
+        w->deleteLater();   // later: the change may have been requested from a button of one of these pages
+    }
+    m_cols = 0;
+    m_cardSize = 0;
+    m_rowsUsed = 0;
+
+    buildPages();
+    applyTheme();
+    rebuildCards();
+    updateMinimumSize();
+    m_stack->setCurrentIndex(page);
+}
+
+void MainWindow::changeEvent(QEvent *ev)
+{
+    // Qt sends this once per translator that is installed or removed: rebuild once, after all of them.
+    if (ev->type() == QEvent::LanguageChange && !m_retranslatePending) {
+        m_retranslatePending = true;
+        QTimer::singleShot(0, this, [this] {
+            m_retranslatePending = false;
+            retranslateUi();
+        });
+    }
+    QWidget::changeEvent(ev);
 }
 
 // Tamaño mínimo: lo justo para ver 2 columnas x 2 filas de tarjetas (más cabecera, fila inferior y márgenes).
@@ -438,7 +484,8 @@ void MainWindow::startCapture()
                                 "Close it before starting the service from here."));
         return;
     }
-    // Starts winters-unified-controller.service. Authentication is up to polkit: it shows the desktop's own dialog.
+    // Starts winters-unified-controller.service. The first time, ServiceController asks for the password once and sets
+    // things up so it is never asked again (see ServiceController.h).
     m_requestedConfig = m_store->fingerprint();
     m_requestedAge.start();
     m_service->start();

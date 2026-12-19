@@ -1,12 +1,15 @@
 #include "ServiceController.h"
 #include "InputProbe.h"
 
+#include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QVector>
 
 #include <grp.h>
+#include <pwd.h>
 #include <unistd.h>
 
 // Can this user read the system journal? (Heuristic: member of one of the groups that can.)
@@ -46,8 +49,8 @@ ServiceController::ServiceController(QObject *parent)
         const QString output = QString::fromUtf8(m_cmd->readAll()).trimmed();
         for (const QString &l : output.split('\n', Qt::SkipEmptyParts)) emit logLine("[gui] " + l.trimmed());
         m_busy = false;
-        if (code == 126 && m_cmd->program() == "pkexec")
-            emit logLine(tr("[gui] Authentication cancelled."));   // the user dismissed the dialog: not an error
+        if ((code == 126 || code == 127) && m_cmd->program() == "pkexec")
+            emit logLine(tr("[gui] Authentication cancelled."));   // the dialog was dismissed / authentication failed: not an error
         else if (code != 0)
             emit commandFailed(output.isEmpty() ? tr("The command failed (exit code %1).").arg(code) : output);
         applyState();
@@ -97,7 +100,42 @@ void ServiceController::stop()
 {
     if (m_busy || m_state != Running) return;
     emit logLine(tr("[gui] Stopping service…"));
-    runCommand("systemctl", {"stop", kServiceName}, Stopping);
+    runServiceAction("stop", Stopping);
+}
+
+// install.sh puts the helper next to the python script: <prefix>/lib/winters-unified-controller/. The GUI is in
+// <prefix>/bin, so the helper is found from there whatever the prefix is.
+static QString helperDir()
+{
+    return QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/../lib/winters-unified-controller"));
+}
+
+QString ServiceController::accessHelper()
+{
+    const QFileInfo f(helperDir() + QStringLiteral("/passwordless.sh"));
+    return f.isFile() && f.isExecutable() && f.ownerId() == 0 ? f.absoluteFilePath() : QString();
+}
+
+bool ServiceController::accessGranted()
+{
+    QFile marker(helperDir() + QStringLiteral("/passwordless-user"));   // written by the helper: the user it enabled
+    if (!marker.open(QIODevice::ReadOnly)) return false;
+    const passwd *pw = getpwuid(getuid());
+    return pw && QString::fromUtf8(marker.readAll()).trimmed() == QString::fromLocal8Bit(pw->pw_name);
+}
+
+// start / restart / stop of the unit. The first time (no polkit rule for this user yet) it goes through the helper:
+// a single authentication installs the rule and performs the action. Afterwards it is plain systemctl and polkit
+// lets it through without asking.
+void ServiceController::runServiceAction(const QString &action, State whileBusy)
+{
+    const QString helper = accessHelper();
+    if (!helper.isEmpty() && !accessGranted()) {
+        emit logLine(tr("[gui] Setting up access to the service. Your password is asked only this once."));
+        runCommand("pkexec", {helper, "enable", action}, whileBusy);
+    } else {
+        runCommand("systemctl", {action, kServiceName}, whileBusy);
+    }
 }
 
 void ServiceController::runChange(const QString &action)
@@ -107,9 +145,8 @@ void ServiceController::runChange(const QString &action)
     if (action == "restart" && m_state != Running) return;
 
     // The unit is installed by install.sh (root-owned, fixed ExecStart), so the GUI only asks systemd to act on it.
-    // systemctl itself asks polkit for authentication when needed (or not, if a polkit rule allows it).
     emit logLine(action == "start" ? tr("[gui] Starting service…") : tr("[gui] Restarting service…"));
-    runCommand("systemctl", {action, kServiceName}, Starting);
+    runServiceAction(action, Starting);
 }
 
 void ServiceController::runCommand(const QString &program, const QStringList &args, State whileBusy)

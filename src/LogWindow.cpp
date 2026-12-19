@@ -16,7 +16,6 @@
 LogWindow::LogWindow(Theme *theme) : QWidget(nullptr, Qt::Window), m_theme(theme)
 {
     setObjectName("Root");
-    setWindowTitle(tr("Logs"));
     resize(760, 460);
     setMinimumSize(380, 220);
 
@@ -25,12 +24,12 @@ LogWindow::LogWindow(Theme *theme) : QWidget(nullptr, Qt::Window), m_theme(theme
     v->setSpacing(10);
 
     auto *head = new QHBoxLayout;
-    auto *title = new QLabel(tr("Logs"));
-    title->setObjectName("h2");
-    auto *clear = new QPushButton(tr("Clear"));
-    clear->setProperty("small", true);
-    head->addWidget(title, 1);
-    head->addWidget(clear);
+    m_title = new QLabel;
+    m_title->setObjectName("h2");
+    m_clear = new QPushButton;
+    m_clear->setProperty("small", true);
+    head->addWidget(m_title, 1);
+    head->addWidget(m_clear);
     v->addLayout(head);
 
     m_view = new QPlainTextEdit;
@@ -41,9 +40,24 @@ LogWindow::LogWindow(Theme *theme) : QWidget(nullptr, Qt::Window), m_theme(theme
     m_view->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     v->addWidget(m_view, 1);
 
-    connect(clear, &QPushButton::clicked, m_view, &QPlainTextEdit::clear);
+    connect(m_clear, &QPushButton::clicked, m_view, &QPlainTextEdit::clear);
     connect(m_theme, &Theme::changed, this, &LogWindow::applyTheme);
+    retranslate();
     applyTheme();
+}
+
+// Unlike the screens of the main window this one is not rebuilt (it holds the log text): its few labels are set again.
+void LogWindow::retranslate()
+{
+    setWindowTitle(tr("Logs"));
+    m_title->setText(tr("Logs"));
+    m_clear->setText(tr("Clear"));
+}
+
+void LogWindow::changeEvent(QEvent *ev)
+{
+    if (ev->type() == QEvent::LanguageChange) retranslate();
+    QWidget::changeEvent(ev);
 }
 
 void LogWindow::appendLine(const QString &line)

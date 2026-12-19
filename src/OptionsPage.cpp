@@ -1,10 +1,13 @@
 #include "OptionsPage.h"
+#include "AboutDialog.h"
 #include "ConfigStore.h"
+#include "I18n.h"
 #include "Icons.h"
 #include "ScrollBar.h"
 #include "Theme.h"
 
 #include <QColorDialog>
+#include <QComboBox>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
@@ -16,6 +19,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSlider>
+#include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
 static constexpr const char *kDefaultVirtualName = "Winter's Unified Controller";
@@ -46,8 +50,8 @@ static SvgButton *makeResetButton(const QString &tip)
     return b;
 }
 
-OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, QWidget *parent)
-    : QWidget(parent), m_store(store), m_theme(theme)
+OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *parent)
+    : QWidget(parent), m_store(store), m_theme(theme), m_i18n(i18n)
 {
     auto *v = new QVBoxLayout(this);
     v->setContentsMargins(28, 24, 28, 20);
@@ -115,6 +119,27 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, QWidget *parent)
     nv->addLayout(nameRow);
 
     body->addWidget(namePanel);
+
+    // ---- Language
+    auto *langPanel = new QFrame;
+    langPanel->setObjectName("panel");
+    auto *lgv = new QVBoxLayout(langPanel);
+    lgv->setContentsMargins(18, 16, 18, 16);
+    lgv->setSpacing(12);
+    auto *lgh = new QLabel(tr("Language"));
+    lgh->setObjectName("h2");
+    lgv->addWidget(lgh);
+    auto *lgRow = new QHBoxLayout;
+    lgRow->setSpacing(10);
+    m_language = new QComboBox;
+    m_language->setItemDelegate(new QStyledItemDelegate(m_language));   // same reason as in the editor: the stylesheet paints the rows
+    m_language->addItem(tr("System default"), I18n::kSystem);
+    for (const I18n::Language &l : m_i18n->languages()) m_language->addItem(l.name, l.code);
+    m_language->setCurrentIndex(qMax(0, m_language->findData(m_i18n->choice())));
+    lgRow->addWidget(m_language, 1);
+    lgv->addLayout(lgRow);
+
+    body->addWidget(langPanel);
 
     // ---- Application background
     auto *panel = new QFrame;
@@ -212,6 +237,19 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, QWidget *parent)
 
     body->addWidget(svgPanel);
 
+    // ---- About
+    auto *aboutPanel = new QFrame;
+    aboutPanel->setObjectName("panel");
+    auto *abv = new QHBoxLayout(aboutPanel);
+    abv->setContentsMargins(18, 16, 18, 16);
+    abv->setSpacing(10);
+    auto *abh = new QLabel(tr("About"));
+    abh->setObjectName("h2");
+    auto *abBtn = new QPushButton(tr("About Winter's Unified Controller…"));
+    abv->addWidget(abh, 1);
+    abv->addWidget(abBtn);
+    body->addWidget(aboutPanel);
+
     body->addStretch(1);
 
     connect(m_back, &QAbstractButton::clicked, this, &OptionsPage::backRequested);
@@ -232,6 +270,8 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, QWidget *parent)
     connect(svgChoose, &QPushButton::clicked, this, &OptionsPage::chooseSvg);
     connect(m_svgRemove, &QAbstractButton::clicked, m_theme, &Theme::clearCustomGamepadSvg);
     connect(m_theme, &Theme::gamepadChanged, this, &OptionsPage::refreshGamepad);
+    connect(m_language, &QComboBox::activated, this, &OptionsPage::languageChosen);
+    connect(abBtn, &QPushButton::clicked, this, [this] { AboutDialog(m_theme, window()).exec(); });
 
     m_name->setText(m_store->virtualName());
     m_name->setEnabled(!m_store->readOnly());
@@ -292,4 +332,10 @@ void OptionsPage::refreshGamepad()
     m_gpPreview->setColor(m_theme->accentText());
     const bool custom = m_theme->hasCustomGamepadSvg();
     m_svgRemove->setEnabled(custom);
+}
+
+// Saving and applying the language swaps the translators; MainWindow then rebuilds every screen (this one too).
+void OptionsPage::languageChosen()
+{
+    m_i18n->setChoice(m_language->currentData().toString());
 }

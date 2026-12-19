@@ -28,6 +28,7 @@ void ToggleSwitch::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
+    if (!isEnabled()) p.setOpacity(0.45);
     const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
 
     const QColor off(128, 128, 128, 120), on = Theme::accent();

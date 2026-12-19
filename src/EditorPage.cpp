@@ -57,7 +57,7 @@ static QStringList inputNodes()
 
 MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, std::function<QString()> deviceName,
                            Theme *theme, QWidget *parent)
-    : QWidget(parent), m_dst(QString::fromLatin1(target.code)), m_label(QString::fromUtf8(target.label))
+    : QWidget(parent), m_dst(QString::fromLatin1(target.code)), m_label(targetLabel(target))
 {
     auto *h = new QHBoxLayout(this);
     h->setContentsMargins(0, 0, 0, 0);
@@ -226,7 +226,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
             CodeLabel t;
             if (takeTarget(code, &t)) targets.push_back(t);
         }
-        if (!targets.isEmpty()) addGroup(tr(grp.title), targets);
+        if (!targets.isEmpty()) addGroup(groupTitle(grp), targets);
     }
     if (!pending.isEmpty()) addGroup(tr("Other"), pending);
     // Saved rows keep the order of the virtual controller's controls, whatever the groups on screen look like.

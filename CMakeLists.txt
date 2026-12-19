@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(winters-unified-controller-gui VERSION 1.0 LANGUAGES C CXX)
+project(winters-unified-controller-gui VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Svg Gui DBus)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Svg Gui DBus LinguistTools)
 find_package(Qt6 6.4 QUIET OPTIONAL_COMPONENTS GuiPrivate)
 find_package(SDL3 REQUIRED CONFIG)
 qt_standard_project_setup()
@@ -15,6 +15,8 @@ set(CMAKE_AUTORCC ON)
 
 qt_add_executable(winters-unified-controller-gui
   src/main.cpp
+  src/AboutDialog.cpp  src/AboutDialog.h
+  src/I18n.cpp         src/I18n.h
   src/MainWindow.cpp   src/MainWindow.h
   src/EditorPage.cpp   src/EditorPage.h
   src/OptionsPage.cpp  src/OptionsPage.h
@@ -36,6 +38,18 @@ qt_add_executable(winters-unified-controller-gui
   resources/resources.qrc
 )
 target_link_libraries(winters-unified-controller-gui PRIVATE Qt6::Widgets Qt6::Svg Qt6::DBus SDL3::SDL3)
+# The version shown in Settings > About and by --version: the one of project() above.
+target_compile_definitions(winters-unified-controller-gui PRIVATE WINTERS_VERSION="${PROJECT_VERSION}")
+
+# Translations. English is the language of the strings in the code; every other language is a .ts file here, compiled
+# to .qm and embedded in the executable under :/i18n. To add a language: create its .ts (see translations/README.md)
+# and add it to this list, nothing else. Build the target `update_translations` to refresh the .ts files after
+# changing strings in the code.
+qt_add_translations(winters-unified-controller-gui
+  TS_FILES
+    translations/winters-unified-controller_es.ts
+  RESOURCE_PREFIX /i18n
+)
 
 # Optional: Wayland "keyboard shortcuts inhibit" protocol, so that while a key combination is being captured the
 # desktop's own shortcuts (e.g. META + W in KDE Plasma) do not fire. Needs the Wayland client library, the protocol

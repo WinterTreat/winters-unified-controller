@@ -7,6 +7,7 @@
 
 class ServiceController;
 class ConfigStore;
+class I18n;
 class LogWindow;
 class SvgButton;
 class Theme;
@@ -27,7 +28,7 @@ class QTimer;
 class MainWindow : public QWidget {
     Q_OBJECT
 public:
-    MainWindow(ConfigStore *store, Theme *theme, const QString &loadError, QWidget *parent = nullptr);
+    MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QString &loadError, QWidget *parent = nullptr);
     ~MainWindow() override;
 
 protected:
@@ -35,8 +36,14 @@ protected:
     bool eventFilter(QObject *obj, QEvent *ev) override;
     void closeEvent(QCloseEvent *ev) override;
     void showEvent(QShowEvent *ev) override;
+    void changeEvent(QEvent *ev) override;
 
 private:
+    // The screens are built from tr() strings once, in their constructors. When the language changes they are
+    // all built again (retranslateUi) instead of every label being kept and updated one by one: a new string
+    // added to any screen is translated with no extra code.
+    void buildPages();
+    void retranslateUi();
     QWidget *buildMainPage(const QString &loadError);
     void rebuildCards();
     void relayoutCards(bool force = false);
@@ -62,6 +69,9 @@ private:
 
     ConfigStore *m_store;
     Theme *m_theme;
+    I18n *m_i18n;
+    QString m_loadError;
+    bool m_retranslatePending = false;
     QWidget *m_root;
     QStackedWidget *m_stack;
     EditorPage *m_editor;

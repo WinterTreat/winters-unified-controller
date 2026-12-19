@@ -1,5 +1,6 @@
 #include "AppSettings.h"
 #include "ConfigStore.h"
+#include "I18n.h"
 #include "InputProbe.h"
 #include "MainWindow.h"
 #include "SdlProbe.h"
@@ -26,12 +27,14 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName("winters-unified-controller");
     QApplication::setApplicationName("winters-unified-controller-gui");
     QApplication::setApplicationDisplayName("Winter's Unified Controller");
+    QApplication::setApplicationVersion(QStringLiteral(WINTERS_VERSION));   // from project(... VERSION) in CMakeLists.txt
     QApplication::setDesktopFileName("winters-unified-controller-gui");
     QApplication::setWindowIcon(QIcon(":/icons/winters-unified-controller-gui.svg"));
 
     QCommandLineParser parser;
     parser.setApplicationDescription("GUI for winters-unified-controller.py");
     parser.addHelpOption();
+    parser.addVersionOption();
     QCommandLineOption listOpt("list-devices", "Lists the controllers detected by SDL3 and all input devices (diagnostics) and exits.");
     parser.addOption(listOpt);
     parser.addPositionalArgument("config", "Path to controllers.json (default: ~/.config/winters-unified-controller/controllers.json)");
@@ -59,7 +62,8 @@ int main(int argc, char *argv[])
 
     AppSettings settings(AppSettings::defaultPath());   // settings.json in ~/.config/winters-unified-controller
     Theme theme(&settings);
-    MainWindow w(&store, &theme, ok ? QString() : error);
+    I18n i18n(&settings);   // installs the translation chosen in Settings (or the desktop's) before any window exists
+    MainWindow w(&store, &theme, &i18n, ok ? QString() : error);
     w.show();
     return app.exec();
 }

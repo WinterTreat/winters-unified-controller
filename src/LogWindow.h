@@ -2,7 +2,9 @@
 #include <QWidget>
 
 class Theme;
+class QLabel;
 class QPlainTextEdit;
+class QPushButton;
 
 // Ventana aparte con los logs de winters-unified-controller.py. Conserva el texto aunque se cierre.
 class LogWindow : public QWidget {
@@ -13,11 +15,15 @@ public:
 
 protected:
     void paintEvent(QPaintEvent *) override;
+    void changeEvent(QEvent *ev) override;
 
 private:
+    void retranslate();
     void applyTheme();
 
     Theme *m_theme;
     QPlainTextEdit *m_view;
+    QLabel *m_title;
+    QPushButton *m_clear;
     QString m_appliedCss;
 };

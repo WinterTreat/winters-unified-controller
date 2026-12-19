@@ -10,6 +10,7 @@
 # What goes where:
 #   /usr/local/bin/winters-unified-controller-gui                      the GUI
 #   /usr/local/lib/winters-unified-controller/winters-unified-controller.py   the script that runs as ROOT (only root can modify it)
+#   /usr/local/lib/winters-unified-controller/passwordless.sh          helper that sets up password-free start/stop on first use (root-owned)
 #   /etc/systemd/system/winters-unified-controller.service             the service (fixed command, owned by root)
 #   /usr/local/share/applications/...desktop + /usr/local/share/icons/...svg   menu entry and icon
 #   ~/.config/winters-unified-controller/                              controllers.json, settings.json (yours, never overwritten)
@@ -40,7 +41,7 @@ info() { echo "==> $*"; }
 command -v sudo >/dev/null || die "sudo is required."
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-for f in CMakeLists.txt "$APP.py" "resources/$GUI_BIN.svg" "packaging/$GUI_BIN.desktop"; do
+for f in CMakeLists.txt "$APP.py" "resources/$GUI_BIN.svg" "packaging/$GUI_BIN.desktop" packaging/passwordless.sh; do
     [ -e "$SRC/$f" ] || die "$SRC/$f not found: run install.sh from the project folder."
 done
 
@@ -51,7 +52,7 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/$APP"
 sudo -v
 
 # ---- 1. Dependencies --------------------------------------------------------------------------
-DEPS=(base-devel cmake pkgconf qt6-base qt6-svg qt6-wayland sdl3 python python-evdev wayland wayland-protocols)
+DEPS=(base-devel cmake pkgconf qt6-base qt6-svg qt6-tools qt6-translations qt6-wayland sdl3 python python-evdev polkit wayland wayland-protocols)
 if [ "$DO_DEPS" -eq 1 ]; then
     if command -v pacman >/dev/null; then
         # `pacman -T` prints the ones that are not installed (groups such as base-devel are resolved by -S).
@@ -77,6 +78,9 @@ info "Installing files (sudo)"
 sudo install -Dm755 "$SRC/build/$GUI_BIN"                  "$PREFIX/bin/$GUI_BIN"
 sudo install -dm755 -o root -g root "$LIB_DIR"
 sudo install -Dm755 -o root -g root "$SRC/$APP.py"         "$SCRIPT_DST"
+# Run through pkexec by the GUI the first time you start the service (one password prompt) to write the polkit rule
+# that lets you manage this one unit without a password afterwards: it must belong to root.
+sudo install -Dm755 -o root -g root "$SRC/packaging/passwordless.sh" "$LIB_DIR/passwordless.sh"
 sudo install -Dm644 "$SRC/packaging/$GUI_BIN.desktop"      "$PREFIX/share/applications/$GUI_BIN.desktop"
 sudo install -Dm644 "$SRC/resources/$GUI_BIN.svg"          "$PREFIX/share/icons/hicolor/scalable/apps/$GUI_BIN.svg"
 command -v update-desktop-database >/dev/null && sudo update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true

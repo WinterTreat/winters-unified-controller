@@ -2,9 +2,11 @@
 #include <QWidget>
 
 class ConfigStore;
+class I18n;
 class SvgButton;
 class Theme;
 class GamepadIcon;
+class QComboBox;
 class QHBoxLayout;
 class QLabel;
 class QLineEdit;
@@ -14,7 +16,7 @@ class QSlider;
 class OptionsPage : public QWidget {
     Q_OBJECT
 public:
-    OptionsPage(ConfigStore *store, Theme *theme, QWidget *parent = nullptr);
+    OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *parent = nullptr);
 
     // Right side of the header: MainWindow puts the restart / start-stop / logs buttons here.
     QHBoxLayout *headerButtons() const { return m_headerButtons; }
@@ -28,9 +30,11 @@ private:
     void applyName();
     void applyNameLive(const QString &text);
     void chooseSvg();
+    void languageChosen();
 
     ConfigStore *m_store;
     Theme *m_theme;
+    I18n *m_i18n;
     SvgButton *m_back;
     QHBoxLayout *m_headerButtons;
     QLineEdit *m_name;
@@ -42,4 +46,5 @@ private:
     SvgButton *m_gpReset;
     GamepadIcon *m_gpPreview;
     SvgButton *m_svgRemove;
+    QComboBox *m_language;
 };
