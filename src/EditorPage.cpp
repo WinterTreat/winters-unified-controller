@@ -7,6 +7,8 @@
 #include "SdlProbe.h"
 #include "Profile.h"
 #include "Theme.h"
+#include "ThemedComboBox.h"
+#include "Zoom.h"
 
 #include <algorithm>
 #include <QHash>
@@ -21,6 +23,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QResizeEvent>
 #include <QShowEvent>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -29,12 +32,13 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-static constexpr int kLabelW = 165;    // column of the virtual controller's names
-static constexpr int kRowH = 32;       // height of a mapping row
-static constexpr int kGroupGap = 27;   // space between two groups of a column
-static constexpr int kBtnSize = 38;    // header buttons, same size as in the other screens
-static constexpr int kClearW = 32;     // button that empties a binding (red trash icon)
-static constexpr int kBarGap = 12;     // standard space between the content and the scroll bar
+// Sizes at the current interface zoom (see Zoom.h).
+static int minLabelW() { return Zoom::px(110); }   // narrowest column of the virtual controller's names
+static int rowH() { return Zoom::px(32); }         // height of a mapping row
+static int groupGap() { return Zoom::px(27); }     // space between two groups of a column
+static int btnSize() { return Zoom::px(38); }      // header buttons, same size as in the other screens
+static int clearW() { return Zoom::px(32); }       // button that empties a binding (red trash icon)
+static int barGap() { return Zoom::px(12); }       // standard space between the content and the scroll bar
 
 static QLabel *dimLabel(const QString &text, QWidget *parent = nullptr)
 {
@@ -61,10 +65,13 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
 {
     auto *h = new QHBoxLayout(this);
     h->setContentsMargins(0, 0, 0, 0);
-    h->setSpacing(8);
+    h->setSpacing(Zoom::px(8));
 
-    auto *name = new QLabel(m_label);
-    name->setFixedWidth(kLabelW);
+    // The name column is as wide as the longest name needs (EditorPage::syncNameWidth), so no translation gets cut
+    // off by the capture box; when the window is too narrow for that, the name wraps onto a second line instead.
+    auto *name = m_name = new QLabel(m_label);
+    name->setWordWrap(true);
+    name->setFixedWidth(minLabelW());
     name->setToolTip(m_dst);   // technical name (evdev), for whoever wants to know
 
     m_src = new CaptureField(CaptureField::Physical, monitor);
@@ -74,12 +81,12 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
                          "that should act as “%1” (you have %2 seconds).")
                           .arg(m_label)
                           .arg(CaptureField::kListenSeconds));
-    m_src->setFixedHeight(kRowH);
+    m_src->setFixedHeight(rowH());
 
     // Only the icon is red (same trash icon as the shortcuts screen); the button itself is neutral like the others.
     auto *clear = new SvgButton("delete.svg");
-    clear->setFixedSize(kClearW, kRowH);
-    clear->setIconSize(20);
+    clear->setFixedSize(clearW(), rowH());
+    clear->setIconSize(Zoom::px(20));
     clear->setToolTip(tr("Clear"));
     auto style = [clear, theme] {
         const QColor red("#e5534b"), fg = theme->foreground();
@@ -89,9 +96,10 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
     style();
     connect(theme, &Theme::changed, clear, style);
 
-    h->addWidget(name);
-    h->addWidget(m_src, 1);
-    h->addWidget(clear);
+    // Centered: the name may take two lines, the box and the trash button keep their height.
+    h->addWidget(name, 0, Qt::AlignVCenter);
+    h->addWidget(m_src, 1, Qt::AlignVCenter);
+    h->addWidget(clear, 0, Qt::AlignVCenter);
 
     m_clear = clear;
     connect(m_src, &CaptureField::listeningChanged, this, &MapRowWidget::listeningChanged);
@@ -99,6 +107,14 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
     // Pressing a different physical control makes the carried-over flag meaningless.
     connect(m_src, &CaptureField::captured, this, [this] { m_keptInvert = false; });
 }
+
+int MapRowWidget::nameWidth() const
+{
+    m_name->ensurePolished();   // the font comes from the style sheet
+    return m_name->fontMetrics().horizontalAdvance(m_label) + 2 * m_name->margin() + 2;
+}
+
+void MapRowWidget::setNameWidth(int w) { m_name->setFixedWidth(w); }
 
 QString MapRowWidget::src() const { return m_src->value().trimmed().toUpper(); }
 
@@ -123,17 +139,17 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     : QWidget(parent), m_store(store), m_monitor(new ControllerMonitor(store, this)), m_theme(theme)
 {
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(28, 20, 28, 16);
-    v->setSpacing(8);
+    v->setContentsMargins(Zoom::px(28), Zoom::px(20), Zoom::px(28), Zoom::px(16));
+    v->setSpacing(Zoom::px(8));
 
     // Cabecera
     auto *head = new QHBoxLayout;
-    head->setSpacing(10);
+    head->setSpacing(Zoom::px(10));
     auto *back = new SvgButton("back.svg");
-    back->setFixedSize(kBtnSize, kBtnSize);
-    back->setIconSize(22);
+    back->setFixedSize(btnSize(), btnSize());
+    back->setIconSize(Zoom::px(22));
     back->setTrimToContent(true);
-    back->setIconOffset(QPointF(-1, 0));
+    back->setIconOffset(QPointF(-Zoom::px(1), 0));
     back->setToolTip(tr("Back"));
     auto styleBack = [back, theme] { back->setNeutral(theme->foreground()); };
     styleBack();
@@ -141,47 +157,44 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     m_title = new QLabel;
     m_title->setObjectName("title");
     head->addWidget(back, 0, Qt::AlignVCenter);
-    head->addSpacing(2);
+    head->addSpacing(Zoom::px(2));
     head->addWidget(m_title, 1, Qt::AlignVCenter);
     v->addLayout(head);
-    v->addSpacing(4);
+    v->addSpacing(Zoom::px(4));
 
     // Nombre del mando
     auto *panel = new QFrame;
     panel->setObjectName("panel");
     auto *pv = new QVBoxLayout(panel);
-    pv->setContentsMargins(16, 12, 16, 12);
-    pv->setSpacing(6);
+    pv->setContentsMargins(Zoom::px(16), Zoom::px(12), Zoom::px(16), Zoom::px(12));
+    pv->setSpacing(Zoom::px(6));
     auto *h2 = new QLabel(tr("Physical controller"));
     h2->setObjectName("h2");
     pv->addWidget(h2);
     auto *nameRow = new QHBoxLayout;
-    m_name = new QComboBox;
+    m_name = new ThemedComboBox;
     m_name->setEditable(true);
     m_name->setInsertPolicy(QComboBox::NoInsert);
-    // With a plain item delegate the stylesheet paints the drop-down rows; otherwise the desktop style (e.g. Breeze)
-    // draws its own light blue hover instead of the accent color.
-    m_name->setItemDelegate(new QStyledItemDelegate(m_name));
     m_name->lineEdit()->setPlaceholderText(tr("Pick a detected controller or type its exact name"));
     m_name->setToolTip(tr("The name must match exactly what the controller reports. "
                           "Connected controllers are detected automatically."));
     // Refresh: looks for connected controllers again and updates the list (without opening it).
-    auto *refresh = new SvgButton("restart.svg");
-    const int fieldH = m_name->sizeHint().height();
+    auto *refresh = m_refresh = new SvgButton("restart.svg");
+    const int fieldH = m_name->sizeHint().height();   // provisional: syncNameWidth() sets the real one once styled
     refresh->setFixedSize(fieldH, fieldH);
-    refresh->setIconSize(20);
+    refresh->setIconSize(Zoom::px(20));
     refresh->setToolTip(tr("Refresh the list of connected controllers"));
     auto styleRefresh = [refresh, theme] { refresh->setNeutral(theme->foreground()); };
     styleRefresh();
     connect(theme, &Theme::changed, refresh, styleRefresh);
-    nameRow->setSpacing(8);
+    nameRow->setSpacing(Zoom::px(8));
     nameRow->addWidget(m_name, 1);
     nameRow->addWidget(refresh);
     pv->addLayout(nameRow);
     m_detectInfo = dimLabel({});
     pv->addWidget(m_detectInfo);
     v->addWidget(panel);
-    v->addSpacing(4);
+    v->addSpacing(Zoom::px(4));
 
     // Mapeo
     m_scroll = new QScrollArea;
@@ -192,7 +205,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     auto *host = new QWidget;
     m_rows = new QVBoxLayout(host);
     m_rows->setContentsMargins(0, 0, 0, 0);
-    m_rows->setSpacing(kGroupGap);
+    m_rows->setSpacing(groupGap());
     // One row per control of the virtual controller (fixed layout, only the physical side is chosen), gathered in
     // titled groups. A control missing from profileGroups() still gets a row, in a last "Other" group.
     auto deviceName = [this] { return m_name->currentText(); };
@@ -209,7 +222,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
         auto *g = new QWidget;
         auto *gl = new QVBoxLayout(g);
         gl->setContentsMargins(0, 0, 0, 0);
-        gl->setSpacing(4);
+        gl->setSpacing(Zoom::px(4));
         auto *lbl = new QLabel(title);
         lbl->setObjectName("groupTitle");
         gl->addWidget(lbl);
@@ -238,7 +251,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     m_scroll->setWidget(host);
     // Standard air (12 px) between the rows and the scroll bar, only while the bar is there (narrow window).
     connect(m_scroll->verticalScrollBar(), &QScrollBar::rangeChanged, this, [this](int, int max) {
-        const int right = max > 0 ? kBarGap : 0;
+        const int right = max > 0 ? barGap() : 0;
         if (m_rows->contentsMargins().right() != right) m_rows->setContentsMargins(0, 0, right, 0);
     });
     host->setAutoFillBackground(false);
@@ -248,7 +261,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     m_hiddenNote = dimLabel({});
     m_hiddenNote->hide();
     v->addWidget(m_hiddenNote);
-    v->addSpacing(6);
+    v->addSpacing(Zoom::px(6));
 
     // Pie
     auto *foot = new QHBoxLayout;
@@ -293,6 +306,7 @@ void EditorPage::openEdit(int index) { load(m_store->device(index), index); }
 
 void EditorPage::load(const DeviceInfo &d, int index)
 {
+    m_loaded = true;
     m_index = index;
     m_current = d;
     m_title->setText(index < 0 ? tr("New controller") : tr("Edit controller"));
@@ -321,6 +335,65 @@ void EditorPage::showEvent(QShowEvent *ev)
 {
     QWidget::showEvent(ev);
     m_poll->start();
+    syncNameWidth();   // now the style sheet is applied: the fonts (and so the widths) are the real ones
+}
+
+void EditorPage::resizeEvent(QResizeEvent *ev)
+{
+    QWidget::resizeEvent(ev);
+    syncNameWidth();
+}
+
+// One name column for every row: as wide as the longest name needs, so none is cut off by the capture box (some
+// translations are much longer than the English names). It never takes more than 45 % of the width: in a narrow
+// window the longest names wrap onto a second line instead of squeezing the capture box.
+void EditorPage::syncNameWidth()
+{
+    if (!isVisible() || m_rowWidgets.isEmpty()) return;
+    m_name->ensurePolished();
+    const int fieldH = m_name->sizeHint().height();   // with the style sheet applied (the zoom changes it)
+    if (m_refresh->height() != fieldH) m_refresh->setFixedSize(fieldH, fieldH);
+    int wanted = 0;
+    for (MapRowWidget *w : std::as_const(m_rowWidgets)) wanted = qMax(wanted, w->nameWidth());
+    // The scroll area's own width, not the viewport's: that one changes when the scroll bar appears, which would make
+    // the names wrap, change the height, and show / hide the bar again.
+    const int cap = qMax(minLabelW(), m_scroll->width() * 45 / 100);
+    const int width = qBound(minLabelW(), wanted, cap);
+    for (MapRowWidget *w : std::as_const(m_rowWidgets)) w->setNameWidth(width);
+}
+
+EditorSnapshot EditorPage::snapshot() const
+{
+    EditorSnapshot s;
+    if (!m_loaded) return s;
+    s.valid = true;
+    s.index = m_index;
+    s.current = m_current;
+    s.name = m_name->currentText();
+    for (const MapRowWidget *w : m_rowWidgets) {
+        s.sources << w->src();
+        s.inverts << w->invert();
+    }
+    s.extraRows = m_extraRows;
+    s.scroll = m_scroll->verticalScrollBar()->value();
+    return s;
+}
+
+void EditorPage::restore(const EditorSnapshot &snap)
+{
+    if (!snap.valid) return;
+    m_loaded = true;
+    m_index = snap.index;
+    m_current = snap.current;
+    m_title->setText(m_index < 0 ? tr("New controller") : tr("Edit controller"));
+    refreshDetected(true);
+    m_name->setCurrentText(snap.name);
+    for (int i = 0; i < m_rowWidgets.size() && i < snap.sources.size(); ++i)
+        m_rowWidgets[i]->setBinding(snap.sources.at(i), snap.inverts.value(i));
+    m_extraRows = snap.extraRows;
+    updateHiddenNote();
+    const int scroll = snap.scroll;
+    QTimer::singleShot(0, this, [this, scroll] { m_scroll->verticalScrollBar()->setValue(scroll); });
 }
 
 void EditorPage::hideEvent(QHideEvent *ev)

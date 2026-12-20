@@ -1,12 +1,15 @@
 #include "CaptureField.h"
 #include "ControllerMonitor.h"
 #include "KeyboardInhibitor.h"
+#include "Zoom.h"
 
 #include <QEvent>
 #include <QFocusEvent>
+#include <QFontMetrics>
 #include <QGuiApplication>
 #include <QHash>
 #include <QKeyEvent>
+#include <QResizeEvent>
 #include <QStyle>
 
 namespace {
@@ -99,6 +102,9 @@ CaptureField::CaptureField(Mode mode, ControllerMonitor *monitor, QWidget *paren
     setAutoDefault(false);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::StrongFocus);
+    // The width comes from the layout, not from the text: a long text (a translation, a long combo) is elided with
+    // "…" instead of forcing the screen wider or being cut off.
+    setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     m_drainTimer.setSingleShot(true);
     connect(&m_drainTimer, &QTimer::timeout, this, [this] { endDrain(); });
     m_ticker.setInterval(1000);
@@ -159,9 +165,31 @@ void CaptureField::refresh()
     } else {
         text = m_collected.join(" + ");
     }
-    setText(text);
+    m_shown = text;
+    showElided();
     setFlag("empty", dim);
     setFlag("listening", m_state != Idle);
+}
+
+// The style sheet gives the button 10 px of padding and a 1 px border on each side (Theme.cpp, #capture).
+void CaptureField::showElided()
+{
+    const int room = qMax(0, width() - 2 * Zoom::px(10) - 2);
+    const QString t = width() > 0 ? fontMetrics().elidedText(m_shown, Qt::ElideRight, room) : m_shown;
+    if (t != text()) setText(t);
+}
+
+void CaptureField::resizeEvent(QResizeEvent *e)
+{
+    QPushButton::resizeEvent(e);
+    showElided();
+}
+
+void CaptureField::changeEvent(QEvent *e)
+{
+    QPushButton::changeEvent(e);
+    // The font comes from the style sheet, so it can change after construction (polish, theme, zoom).
+    if (e->type() == QEvent::FontChange || e->type() == QEvent::StyleChange) showElided();
 }
 
 void CaptureField::startListening()

@@ -1,4 +1,5 @@
 #pragma once
+#include <QList>
 #include <QWidget>
 
 class ConfigStore;
@@ -24,6 +25,9 @@ public:
 signals:
     void backRequested();
 
+protected:
+    void showEvent(QShowEvent *ev) override;
+
 private:
     void refresh();
     void refreshGamepad();
@@ -47,4 +51,5 @@ private:
     GamepadIcon *m_gpPreview;
     SvgButton *m_svgRemove;
     QComboBox *m_language;
+    QList<QLabel *> m_rowLabels;   // left column of the rows: they all get the width of the longest
 };

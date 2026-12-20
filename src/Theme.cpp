@@ -1,5 +1,6 @@
 #include "Theme.h"
 #include "AppSettings.h"
+#include "Zoom.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -190,6 +191,13 @@ bool Theme::isLight() const
     return l > 0.55;
 }
 
+Theme::SliderMetrics Theme::sliderMetrics()
+{
+    return {2 * qMax(1, qRound(3 * Zoom::factor())), 2 * qMax(2, qRound(8 * Zoom::factor()))};
+}
+
+int Theme::scrollBarWidth() { return 2 * qMax(1, qRound(3 * Zoom::factor())); }
+
 static QString rgba(const QColor &c, int a)
 {
     return QString("rgba(%1,%2,%3,%4)").arg(c.red()).arg(c.green()).arg(c.blue()).arg(a);
@@ -263,11 +271,19 @@ QWidget#Root { background: transparent; }
 }
 #Root QLineEdit:focus, #Root QComboBox:focus { border-color: @ACC@; }
 #Root QLineEdit[invalid="true"] { border-color: #e04646; }
+#Root QComboBox { combobox-popup: 0; }   /* the list opens right below the field, not over it */
+#Root QComboBox[open="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 #Root QComboBox::drop-down { border: none; width: 24px; }
 #Root QComboBox::down-arrow { image: url(@ARROW@); width: 12px; height: 8px; }
+/* The list is joined to the open field: square top corners, rounded bottom ones (see ThemedComboBox). The border
+   is a frame drawn over the list; the field's own bottom border is the line between the two. */
 #Root QComboBox QAbstractItemView {
-    background: @POPUP@; color: @FG@; border: 1px solid @BORDER@;
+    background: @POPUP@; color: @FG@; border: none;
     selection-background-color: @ACC@; selection-color: @ONACC@; outline: 0;
+}
+#Root QFrame#comboPopupFrame {
+    background: transparent; border: 1px solid @POPBORDER@; border-top: none;
+    border-bottom-left-radius: 4px; border-bottom-right-radius: 4px;
 }
 #Root QComboBox QAbstractItemView::item { min-height: 24px; padding: 2px 8px; border: none; color: @FG@; }
 #Root QComboBox QAbstractItemView::item:hover,
@@ -287,22 +303,37 @@ QWidget#Root { background: transparent; }
 #Root QCheckBox::indicator { width: 16px; height: 16px; border-radius: 3px; border: 1px solid @BORDER@; background: @FIELD@; }
 #Root QCheckBox::indicator:checked { background: @ACC@; border-color: @ACC@; }
 
-#Root QSlider::groove:horizontal { height: 6px; border-radius: 3px; background: @HOVER@; }
-#Root QSlider::sub-page:horizontal { background: @ACC@; border-radius: 3px; }
-#Root QSlider::handle:horizontal { background: @ONACC@; border: 1px solid rgba(128,128,128,150); width: 14px; height: 14px; margin: -6px 0; border-radius: 8px; }
+/* Slider: its sizes are not plain "<n>px" (they are filled in after the zoom, see sliderMetrics) so that the handle is
+   always a perfect circle: even diameter, radius exactly half of it, border that does not scale. */
+#Root QSlider::groove:horizontal { height: @SLG@px; border-radius: @SLGR@px; background: @HOVER@; }
+#Root QSlider::sub-page:horizontal { background: @ACC@; border-radius: @SLGR@px; }
+#Root QSlider::handle:horizontal { background: @ONACC@; border: 1px solid rgba(128,128,128,150); width: @SLC@px; height: @SLC@px; margin: @SLM@px 0; border-radius: @SLR@px; }
 
 #Root QScrollArea { background: transparent; border: none; }
-#Root QScrollBar:vertical { background: @CARD@; width: 6px; margin: 0; border-radius: 3px; }
-#Root QScrollBar::handle:vertical { background: @HOVER@; border-radius: 3px; min-height: 30px; }
+#Root QScrollBar:vertical { background: @CARD@; width: @SBW@px; margin: 0; border-radius: @SBR@px; }
+#Root QScrollBar::handle:vertical { background: @HOVER@; border-radius: @SBR@px; min-height: 30px; }
 #Root QScrollBar::add-line:vertical, #Root QScrollBar::sub-line:vertical { height: 0; }
 #Root QScrollBar::add-page:vertical, #Root QScrollBar::sub-page:vertical { background: none; }
 )");
+
+    css = Zoom::scaleCss(css);   // every "<n>px" follows the interface zoom (before any path is inserted)
+    {
+        const SliderMetrics sm = Theme::sliderMetrics();
+        css.replace("@SBW@", QString::number(Theme::scrollBarWidth()));
+        css.replace("@SBR@", QString::number(Theme::scrollBarWidth() / 2));
+        css.replace("@SLGR@", QString::number(sm.groove / 2));
+        css.replace("@SLG@", QString::number(sm.groove));
+        css.replace("@SLC@", QString::number(sm.handle - 2));   // content; the 1 px border is on top of it
+        css.replace("@SLM@", QString::number((sm.groove - sm.handle) / 2));
+        css.replace("@SLR@", QString::number(sm.handle / 2));
+    }
 
     css.replace("@ARROW@", arrowImage(fg));
     css.replace("@FG@", fg.name());
     css.replace("@DIM@", rgba(fg, 150));
     css.replace("@CARDH@", rgba(fg, 27));   // card under the mouse: a slightly lighter grey
     css.replace("@CARD@", rgba(fg, 14));
+    css.replace("@POPBORDER@", mixColors(m_color, fg, 30 / 255.0).name());   // @BORDER@ over the window, as a solid color
     css.replace("@BORDER@", rgba(fg, 30));
     css.replace("@FIELD@", rgba(fg, 20));
     css.replace("@HOVER@", rgba(fg, 42));

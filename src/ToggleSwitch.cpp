@@ -45,11 +45,12 @@ void ToggleSwitch::paintEvent(QPaintEvent *)
     // track, so it never disappears into it).
     const QColor knobOn = Theme::onAccent();
     const QColor knob(mix(255, knobOn.red()), mix(255, knobOn.green()), mix(255, knobOn.blue()));
-    const qreal d = r.height() - 6;
-    const qreal x = r.left() + 3 + m_offset * (r.width() - d - 6);
+    const qreal m = Zoom::px(3);   // gap between the track and the knob
+    const qreal d = r.height() - 2 * m;
+    const qreal x = r.left() + m + m_offset * (r.width() - d - 2 * m);
     p.setPen(Qt::NoPen);
     p.setBrush(knob);
-    p.drawEllipse(QRectF(x, r.top() + 3, d, d));
+    p.drawEllipse(QRectF(x, r.top() + m, d, d));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -77,13 +78,14 @@ void ToggleBox::paintEvent(QPaintEvent *)
 
     p.setPen(Qt::NoPen);
     p.setBrush(base);
-    p.drawRoundedRect(box, 6, 6);
+    p.drawRoundedRect(box, Zoom::px(6), Zoom::px(6));
 
     if (isChecked()) {
         QColor fill = Theme::accent();
         if (isDown()) fill = Theme::accentPressed();
         else if (underMouse()) fill = Theme::accentHover();
         p.setBrush(fill);
-        p.drawRoundedRect(box.adjusted(kInset, kInset, -kInset, -kInset), 3, 3);
+        const int inset = boxInset();
+        p.drawRoundedRect(box.adjusted(inset, inset, -inset, -inset), Zoom::px(3), Zoom::px(3));
     }
 }

@@ -388,6 +388,11 @@ Presiona el botón + para mapear tu primer mando.</translation>
         <translation>Reiniciar servicio (cambios pendientes)</translation>
     </message>
     <message>
+        <location filename="../src/MainWindow.cpp" line="0"/>
+        <source>Zoom. Ctrl + and Ctrl − (or Ctrl + mouse wheel) change it, Ctrl 0 restores 100 %.</source>
+        <translation>Zoom. Ctrl + y Ctrl − (o Ctrl + rueda del ratón) lo cambian, Ctrl 0 restaura el 100 %.</translation>
+    </message>
+    <message>
         <location filename="../src/MainWindow.cpp" line="557"/>
         <source>Delete controller</source>
         <translation>Eliminar mando</translation>

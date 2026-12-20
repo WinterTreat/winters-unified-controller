@@ -1,5 +1,7 @@
 #include "Icons.h"
 
+#include "Zoom.h"
+
 #include <QImage>
 #include <QPainter>
 
@@ -82,6 +84,8 @@ GamepadIcon::GamepadIcon(QWidget *parent)
     if (!m_renderer.isValid()) qWarning("No se pudo cargar :/icons/gamepad.svg");
 }
 
+QSize GamepadIcon::sizeHint() const { return {Zoom::px(120), Zoom::px(80)}; }
+
 void GamepadIcon::setSource(const QString &svgPath)
 {
     if (!m_renderer.load(svgPath) || !m_renderer.isValid()) {
@@ -105,7 +109,9 @@ SvgButton::SvgButton(const QString &resource, QWidget *parent) : QAbstractButton
     setAttribute(Qt::WA_Hover);
     setFocusPolicy(Qt::TabFocus);
     setIconResource(resource);
-    setFixedSize(36, 36);
+    setFixedSize(Zoom::px(36), Zoom::px(36));
+    m_iconSize = Zoom::px(m_iconSize);   // the defaults in the header are for 100 %
+    m_radius = Zoom::px(m_radius);
     setColors(QColor(200, 200, 200), Qt::transparent, QColor(255, 255, 255, 40), QColor(255, 255, 255, 70));
 }
 

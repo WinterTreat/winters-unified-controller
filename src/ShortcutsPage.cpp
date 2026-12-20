@@ -5,6 +5,7 @@
 #include "Icons.h"
 #include "Theme.h"
 #include "ToggleSwitch.h"
+#include "Zoom.h"
 
 #include <QHBoxLayout>
 #include <QHideEvent>
@@ -19,8 +20,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-static constexpr int kBtnSize = 38;
-static constexpr int kFabSize = 56;
+static int btnSize() { return Zoom::px(38); }
+static int fabSize() { return Zoom::px(56); }
 
 // ---- What winters-unified-controller.py accepts ---------------------------------------------
 
@@ -114,9 +115,9 @@ ShortcutRowWidget::ShortcutRowWidget(const ShortcutInfo &s, bool draft, Theme *t
     //   Combo | [ capture box ............ ] | [ toggle box ]
     //   Keys  | [ capture box ............ ] | [ delete ]   (a draft has no toggle box)
     auto *g = new QGridLayout(this);
-    g->setContentsMargins(14, 12, 14, 12);
-    g->setHorizontalSpacing(10);
-    g->setVerticalSpacing(8);
+    g->setContentsMargins(Zoom::px(14), Zoom::px(12), Zoom::px(14), Zoom::px(12));
+    g->setHorizontalSpacing(Zoom::px(10));
+    g->setVerticalSpacing(Zoom::px(8));
 
     auto *lblCombo = new QLabel(tr("Combo"));
     lblCombo->setProperty("dim", true);
@@ -125,7 +126,7 @@ ShortcutRowWidget::ShortcutRowWidget(const ShortcutInfo &s, bool draft, Theme *t
     m_combo->setToolTip(tr("Click, then hold the controls of the controller you want in the combo "
                            "(you have %1 seconds). Release one of them to finish.").arg(CaptureField::kListenSeconds));
     m_combo->setValue(s.combo);
-    m_combo->setFixedHeight(ToggleBox::kSize);
+    m_combo->setFixedHeight(ToggleBox::boxSize());
 
     m_on = new ToggleBox;
     m_on->setChecked(s.enabled);
@@ -138,7 +139,7 @@ ShortcutRowWidget::ShortcutRowWidget(const ShortcutInfo &s, bool draft, Theme *t
     m_keys->setToolTip(tr("Click, then hold the keys you want (you have %1 seconds). "
                           "Release one of them to finish.").arg(CaptureField::kListenSeconds));
     m_keys->setValue(s.keys);
-    m_keys->setFixedHeight(ToggleBox::kSize);
+    m_keys->setFixedHeight(ToggleBox::boxSize());
 
     m_error = new QLabel;
     m_error->setProperty("error", true);
@@ -157,11 +158,11 @@ ShortcutRowWidget::ShortcutRowWidget(const ShortcutInfo &s, bool draft, Theme *t
     g->addWidget(m_keys, 1, 1);
     g->addWidget(m_error, 2, 0, 1, 3);
     g->setColumnStretch(1, 1);
-    g->setColumnMinimumWidth(0, 48);
+    g->setColumnMinimumWidth(0, Zoom::px(48));   // grows with the labels ("Combo" / "Keys" in other languages)
 
     // Last column of the second line: delete (saved shortcut) or discard (draft)
     auto *actions = new QHBoxLayout;
-    actions->setSpacing(6);
+    actions->setSpacing(Zoom::px(6));
     actions->setContentsMargins(0, 0, 0, 0);
     const QColor red("#e5534b");
     auto styleDelete = [theme, red](SvgButton *b) {
@@ -173,8 +174,8 @@ ShortcutRowWidget::ShortcutRowWidget(const ShortcutInfo &s, bool draft, Theme *t
     if (draft) {
         // A draft has no add button (it is added by itself), only the trash, in the same place as a saved row's.
         auto *cancel = new SvgButton("delete.svg");
-        cancel->setFixedSize(ToggleBox::kSize, ToggleBox::kSize);
-        cancel->setIconSize(22);
+        cancel->setFixedSize(ToggleBox::boxSize(), ToggleBox::boxSize());
+        cancel->setIconSize(Zoom::px(22));
         cancel->setToolTip(tr("Discard"));
         styleDelete(cancel);
         connect(theme, &Theme::changed, cancel, [cancel, styleDelete] { styleDelete(cancel); });
@@ -182,8 +183,8 @@ ShortcutRowWidget::ShortcutRowWidget(const ShortcutInfo &s, bool draft, Theme *t
         actions->addWidget(cancel);
     } else {
         auto *del = new SvgButton("delete.svg");
-        del->setFixedSize(ToggleBox::kSize, ToggleBox::kSize);
-        del->setIconSize(22);
+        del->setFixedSize(ToggleBox::boxSize(), ToggleBox::boxSize());
+        del->setIconSize(Zoom::px(22));
         del->setToolTip(tr("Delete shortcut"));
         styleDelete(del);
         connect(theme, &Theme::changed, del, [del, styleDelete] { styleDelete(del); });
@@ -260,25 +261,25 @@ ShortcutsPage::ShortcutsPage(ConfigStore *store, Theme *theme, QWidget *parent)
     : QWidget(parent), m_store(store), m_theme(theme), m_monitor(new ControllerMonitor(store, this))
 {
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(28, 24, 28, 28);
-    v->setSpacing(14);
+    v->setContentsMargins(Zoom::px(28), Zoom::px(24), Zoom::px(28), Zoom::px(28));
+    v->setSpacing(Zoom::px(14));
 
     // Header: back (icon only) · title · [restart] [start/stop] [logs] [settings]
     auto *head = new QHBoxLayout;
-    head->setSpacing(10);
+    head->setSpacing(Zoom::px(10));
     m_back = new SvgButton("back.svg");
-    m_back->setFixedSize(kBtnSize, kBtnSize);
-    m_back->setIconSize(22);
+    m_back->setFixedSize(btnSize(), btnSize());
+    m_back->setIconSize(Zoom::px(22));
     m_back->setTrimToContent(true);
-    m_back->setIconOffset(QPointF(-1, 0));   // the chevron looks better 2 px further left
+    m_back->setIconOffset(QPointF(-Zoom::px(1), 0));   // the chevron looks better 2 px further left
     m_back->setToolTip(tr("Back"));
     auto *title = new QLabel(tr("Keyboard shortcuts"));
     title->setObjectName("title");
     head->addWidget(m_back, 0, Qt::AlignVCenter);
-    head->addSpacing(2);
+    head->addSpacing(Zoom::px(2));
     head->addWidget(title, 1, Qt::AlignVCenter);
     m_headerButtons = new QHBoxLayout;
-    m_headerButtons->setSpacing(10);
+    m_headerButtons->setSpacing(Zoom::px(10));
     head->addLayout(m_headerButtons);
     v->addLayout(head);
 
@@ -291,12 +292,12 @@ ShortcutsPage::ShortcutsPage(ConfigStore *store, Theme *theme, QWidget *parent)
     auto *host = new QWidget;
     m_rows = new QVBoxLayout(host);
     m_rows->setContentsMargins(0, 0, 0, 0);
-    m_rows->setSpacing(10);
+    m_rows->setSpacing(Zoom::px(10));
     m_rows->addStretch(1);
     m_scroll->setWidget(host);
     // Air between the cards and the scroll bar, only while the bar is there (otherwise the cards keep the full width).
     connect(m_scroll->verticalScrollBar(), &QScrollBar::rangeChanged, this, [this](int, int max) {
-        const int right = max > 0 ? 12 : 0;
+        const int right = max > 0 ? Zoom::px(12) : 0;
         if (m_rows->contentsMargins().right() != right) m_rows->setContentsMargins(0, 0, right, 0);
     });
     host->setAutoFillBackground(false);
@@ -314,13 +315,13 @@ ShortcutsPage::ShortcutsPage(ConfigStore *store, Theme *theme, QWidget *parent)
     foot->setWordWrap(true);
     m_addBtn = new SvgButton("add-controller.svg");
     m_addBtn->setShape(SvgButton::Rounded);
-    m_addBtn->setRadius(8);
-    m_addBtn->setFixedSize(kFabSize, kFabSize);
-    m_addBtn->setIconSize(30);
+    m_addBtn->setRadius(Zoom::px(8));
+    m_addBtn->setFixedSize(fabSize(), fabSize());
+    m_addBtn->setIconSize(Zoom::px(30));
     m_addBtn->setToolTip(tr("Add shortcut"));
     m_addBtn->setEnabled(!m_store->readOnly());
     auto *bottom = new QHBoxLayout;
-    bottom->setSpacing(12);
+    bottom->setSpacing(Zoom::px(12));
     bottom->addWidget(foot, 1, Qt::AlignVCenter);
     bottom->addWidget(m_addBtn, 0, Qt::AlignBottom);
     v->addLayout(bottom);

@@ -2,6 +2,7 @@
 #include "Icons.h"
 #include "Theme.h"
 #include "ToggleSwitch.h"
+#include "Zoom.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -13,8 +14,10 @@
 #include <QStyle>
 #include <QVBoxLayout>
 
-static constexpr int kActionBtn = 28;     // lado del cuadrado coloreado de editar / eliminar
-static constexpr int kActionGap = 2;     // separación entre esos cuadrados
+static int actionBtn() { return Zoom::px(28); }   // lado del cuadrado coloreado de editar / eliminar
+static int actionGap() { return Zoom::px(2); }    // separación entre esos cuadrados
+
+int DeviceCard::baseSize() { return Zoom::px(216); }
 
 // Label that always shows ONE line: what does not fit is replaced by "…" ("8BitDo Ultimate 2C Wir…").
 // Keeping the name at a constant height is what keeps the controller icon in the same place in every card.
@@ -71,8 +74,8 @@ static void tintIconButton(SvgButton *b, const QColor &color)
 static SvgButton *makeIconButton(const QString &svg, const QColor &color)
 {
     auto *b = new SvgButton(svg);
-    b->setFixedSize(kActionBtn, kActionBtn);
-    b->setIconSize(26);
+    b->setFixedSize(actionBtn(), actionBtn());
+    b->setIconSize(Zoom::px(26));
     tintIconButton(b, color);
     return b;
 }
@@ -81,11 +84,11 @@ DeviceCard::DeviceCard(const DeviceInfo &d, const Theme *theme, QWidget *parent)
     : QFrame(parent), m_theme(theme), m_fg(theme->foreground()), m_enabled(d.enabled)
 {
     setObjectName("card");
-    setFixedSize(kSize, kSize);
+    setFixedSize(baseSize(), baseSize());
 
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(14, 12, 14, 10);
-    v->setSpacing(4);
+    v->setContentsMargins(Zoom::px(14), Zoom::px(12), Zoom::px(14), Zoom::px(10));
+    v->setSpacing(Zoom::px(4));
 
     // Arriba: nombre
     m_name = new ElidedLabel(d.name);
@@ -95,14 +98,14 @@ DeviceCard::DeviceCard(const DeviceInfo &d, const Theme *theme, QWidget *parent)
     // Centro: icono
     m_icon = new GamepadIcon;
     m_icon->setSource(m_theme->gamepadSvgPath());
-    m_icon->setFixedSize(140, 84);                 // mismo tamaño en todos los recuadros
+    m_icon->setFixedSize(Zoom::px(140), Zoom::px(84));                 // mismo tamaño en todos los recuadros
     v->addStretch(1);
     v->addWidget(m_icon, 0, Qt::AlignHCenter);
     v->addStretch(1);
 
     // Abajo: editar / eliminar a la izquierda, toggle a la derecha
     auto *bottom = new QHBoxLayout;
-    bottom->setSpacing(kActionGap);
+    bottom->setSpacing(actionGap());
     auto *edit = m_edit = makeIconButton("edit.svg", m_theme->accentText());
     edit->setToolTip(tr("Edit"));
     auto *del = makeIconButton("delete.svg", QColor("#e5534b"));

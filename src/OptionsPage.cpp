@@ -5,6 +5,8 @@
 #include "Icons.h"
 #include "ScrollBar.h"
 #include "Theme.h"
+#include "ThemedComboBox.h"
+#include "Zoom.h"
 
 #include <QColorDialog>
 #include <QComboBox>
@@ -18,33 +20,38 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QShowEvent>
 #include <QSlider>
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
 static constexpr const char *kDefaultVirtualName = "Winter's Unified Controller";
-static constexpr int kBtnSize = 38;
+static int btnSize() { return Zoom::px(38); }
+static int swatchSize() { return Zoom::px(34); }
 
 // The color square itself opens the color dialog.
 static QPushButton *makeSwatch(const QString &tip)
 {
     auto *b = new QPushButton;
-    b->setFixedSize(34, 34);
+    b->setFixedSize(swatchSize(), swatchSize());
     b->setCursor(Qt::PointingHandCursor);
     b->setToolTip(tip);
     b->setAccessibleName(tip);
     return b;
 }
 
-static const QString swatchCss = QStringLiteral(
-    "QPushButton { background:%1; border:1px solid rgba(128,128,128,160); border-radius:4px; padding:0; }"
-    "QPushButton:hover, QPushButton:focus { border:2px solid rgba(128,128,128,230); }");
+static QString swatchCss(const QColor &color)
+{
+    return Zoom::scaleCss(QStringLiteral(
+        "QPushButton { background:%1; border:1px solid rgba(128,128,128,160); border-radius:4px; padding:0; }"
+        "QPushButton:hover, QPushButton:focus { border:2px solid rgba(128,128,128,230); }").arg(color.name()));
+}
 
 static SvgButton *makeResetButton(const QString &tip)
 {
     auto *b = new SvgButton("restart.svg");
-    b->setFixedSize(34, 34);
-    b->setIconSize(20);
+    b->setFixedSize(swatchSize(), swatchSize());
+    b->setIconSize(Zoom::px(20));
     b->setToolTip(tip);
     b->setAccessibleName(tip);
     return b;
@@ -54,25 +61,25 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     : QWidget(parent), m_store(store), m_theme(theme), m_i18n(i18n)
 {
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(28, 24, 28, 20);
-    v->setSpacing(16);
+    v->setContentsMargins(Zoom::px(28), Zoom::px(24), Zoom::px(28), Zoom::px(20));
+    v->setSpacing(Zoom::px(16));
 
     // Header: back (icon only) · title · [restart] [start/stop] [logs]
     auto *head = new QHBoxLayout;
-    head->setSpacing(10);
+    head->setSpacing(Zoom::px(10));
     m_back = new SvgButton("back.svg");
-    m_back->setFixedSize(kBtnSize, kBtnSize);
-    m_back->setIconSize(22);
+    m_back->setFixedSize(btnSize(), btnSize());
+    m_back->setIconSize(Zoom::px(22));
     m_back->setTrimToContent(true);
-    m_back->setIconOffset(QPointF(-1, 0));   // the chevron looks better 2 px further left
+    m_back->setIconOffset(QPointF(-Zoom::px(1), 0));   // the chevron looks better 2 px further left
     m_back->setToolTip(tr("Back"));
     auto *title = new QLabel(tr("Settings"));
     title->setObjectName("title");
     head->addWidget(m_back, 0, Qt::AlignVCenter);
-    head->addSpacing(2);
+    head->addSpacing(Zoom::px(2));
     head->addWidget(title, 1, Qt::AlignVCenter);
     m_headerButtons = new QHBoxLayout;
-    m_headerButtons->setSpacing(10);
+    m_headerButtons->setSpacing(Zoom::px(10));
     head->addLayout(m_headerButtons);
     v->addLayout(head);
 
@@ -86,13 +93,13 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     scroll->viewport()->setAutoFillBackground(false);
     auto *body = new QVBoxLayout(host);
     body->setContentsMargins(0, 0, 0, 0);
-    body->setSpacing(16);
+    body->setSpacing(Zoom::px(16));
     scroll->setWidget(host);
     host->setAutoFillBackground(false);   // after setWidget(), which turns it on
     v->addWidget(scroll, 1);
     // Standard air (12 px) between the panels and the scroll bar, only while the bar is there.
     connect(scroll->verticalScrollBar(), &QScrollBar::rangeChanged, this, [body](int, int max) {
-        const int right = max > 0 ? 12 : 0;
+        const int right = max > 0 ? Zoom::px(12) : 0;
         if (body->contentsMargins().right() != right) body->setContentsMargins(0, 0, right, 0);
     });
 
@@ -100,17 +107,18 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     auto *namePanel = new QFrame;
     namePanel->setObjectName("panel");
     auto *nv = new QVBoxLayout(namePanel);
-    nv->setContentsMargins(18, 16, 18, 16);
-    nv->setSpacing(12);
+    nv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
+    nv->setSpacing(Zoom::px(12));
 
     auto *nh2 = new QLabel(tr("Virtual controller"));
     nh2->setObjectName("h2");
     nv->addWidget(nh2);
 
     auto *nameRow = new QHBoxLayout;
-    nameRow->setSpacing(10);
+    nameRow->setSpacing(Zoom::px(10));
     auto *lblName = new QLabel(tr("Name"));
-    lblName->setMinimumWidth(70);
+    lblName->setMinimumWidth(Zoom::px(70));
+    m_rowLabels.push_back(lblName);
     m_name = new QLineEdit;
     m_name->setMaxLength(64);   // uinput names are limited to 79 bytes and the shortcuts keyboard adds " Keyboard"
     m_name->setPlaceholderText(kDefaultVirtualName);
@@ -124,15 +132,14 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     auto *langPanel = new QFrame;
     langPanel->setObjectName("panel");
     auto *lgv = new QVBoxLayout(langPanel);
-    lgv->setContentsMargins(18, 16, 18, 16);
-    lgv->setSpacing(12);
+    lgv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
+    lgv->setSpacing(Zoom::px(12));
     auto *lgh = new QLabel(tr("Language"));
     lgh->setObjectName("h2");
     lgv->addWidget(lgh);
     auto *lgRow = new QHBoxLayout;
-    lgRow->setSpacing(10);
-    m_language = new QComboBox;
-    m_language->setItemDelegate(new QStyledItemDelegate(m_language));   // same reason as in the editor: the stylesheet paints the rows
+    lgRow->setSpacing(Zoom::px(10));
+    m_language = new ThemedComboBox;
     m_language->addItem(tr("System default"), I18n::kSystem);
     for (const I18n::Language &l : m_i18n->languages()) m_language->addItem(l.name, l.code);
     m_language->setCurrentIndex(qMax(0, m_language->findData(m_i18n->choice())));
@@ -145,8 +152,8 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     auto *panel = new QFrame;
     panel->setObjectName("panel");
     auto *pv = new QVBoxLayout(panel);
-    pv->setContentsMargins(18, 16, 18, 16);
-    pv->setSpacing(14);
+    pv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
+    pv->setSpacing(Zoom::px(14));
 
     auto *h2 = new QLabel(tr("Application background"));
     h2->setObjectName("h2");
@@ -154,9 +161,10 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
 
     // Color
     auto *colorRow = new QHBoxLayout;
-    colorRow->setSpacing(10);
+    colorRow->setSpacing(Zoom::px(10));
     auto *lblColor = new QLabel(tr("Color"));
-    lblColor->setMinimumWidth(70);
+    lblColor->setMinimumWidth(Zoom::px(70));
+    m_rowLabels.push_back(lblColor);
     m_swatch = makeSwatch(tr("Pick color…"));
     m_reset = makeResetButton(tr("Restore default color and opacity (%1, 100 %)").arg(Theme::kDefaultColor));
     colorRow->addWidget(lblColor);
@@ -167,13 +175,16 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
 
     // Opacidad
     auto *opRow = new QHBoxLayout;
-    opRow->setSpacing(10);
+    opRow->setSpacing(Zoom::px(10));
     auto *lblOp = new QLabel(tr("Opacity"));
-    lblOp->setMinimumWidth(70);
+    lblOp->setMinimumWidth(Zoom::px(70));
+    m_rowLabels.push_back(lblOp);
     m_slider = new QSlider(Qt::Horizontal);
     m_slider->setRange(Theme::kMinOpacity, 100);
+    // The widget must be taller than the handle, or the style clips it (and the circle turns into an oval).
+    m_slider->setFixedHeight(Theme::sliderMetrics().handle + Zoom::px(4));
     m_pct = new QLabel;
-    m_pct->setMinimumWidth(44);
+    m_pct->setMinimumWidth(Zoom::px(44));
     m_pct->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     opRow->addWidget(lblOp);
     opRow->addWidget(m_slider, 1);
@@ -187,16 +198,17 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     auto *gcPanel = new QFrame;
     gcPanel->setObjectName("panel");
     auto *gcv = new QVBoxLayout(gcPanel);
-    gcv->setContentsMargins(18, 16, 18, 16);
-    gcv->setSpacing(14);
+    gcv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
+    gcv->setSpacing(Zoom::px(14));
     auto *gch = new QLabel(tr("Accent color"));
     gch->setObjectName("h2");
     gcv->addWidget(gch);
 
     auto *gcRow = new QHBoxLayout;
-    gcRow->setSpacing(10);
+    gcRow->setSpacing(Zoom::px(10));
     auto *lblGc = new QLabel(tr("Color"));
-    lblGc->setMinimumWidth(70);
+    lblGc->setMinimumWidth(Zoom::px(70));
+    m_rowLabels.push_back(lblGc);
     m_gpSwatch = makeSwatch(tr("Pick color…"));
     m_gpReset = makeResetButton(tr("Restore default accent color (%1)").arg(QString::fromLatin1(Theme::kDefaultAccent)));
     gcRow->addWidget(lblGc);
@@ -211,25 +223,25 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     auto *svgPanel = new QFrame;
     svgPanel->setObjectName("panel");
     auto *sv = new QVBoxLayout(svgPanel);
-    sv->setContentsMargins(18, 16, 18, 16);
-    sv->setSpacing(14);
+    sv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
+    sv->setSpacing(Zoom::px(14));
     auto *sh = new QLabel(tr("Controller icon"));
     sh->setObjectName("h2");
     sv->addWidget(sh);
 
     auto *svgRow = new QHBoxLayout;
-    svgRow->setSpacing(14);
+    svgRow->setSpacing(Zoom::px(14));
     m_gpPreview = new GamepadIcon;
-    m_gpPreview->setFixedSize(105, 63);
+    m_gpPreview->setFixedSize(Zoom::px(105), Zoom::px(63));
     auto *svgChoose = new QPushButton(tr("Choose icon…"));
     m_svgRemove = makeResetButton(tr("Restore default icon"));
     auto *svgBtns = new QHBoxLayout;
-    svgBtns->setSpacing(10);
+    svgBtns->setSpacing(Zoom::px(10));
     svgBtns->addWidget(svgChoose);
     svgBtns->addWidget(m_svgRemove);
     svgBtns->addStretch(1);
     auto *svgInfo = new QVBoxLayout;
-    svgInfo->setSpacing(8);
+    svgInfo->setSpacing(Zoom::px(8));
     svgInfo->addLayout(svgBtns);
     svgRow->addWidget(m_gpPreview, 0, Qt::AlignVCenter);
     svgRow->addLayout(svgInfo, 1);
@@ -241,8 +253,8 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     auto *aboutPanel = new QFrame;
     aboutPanel->setObjectName("panel");
     auto *abv = new QHBoxLayout(aboutPanel);
-    abv->setContentsMargins(18, 16, 18, 16);
-    abv->setSpacing(10);
+    abv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
+    abv->setSpacing(Zoom::px(10));
     auto *abh = new QLabel(tr("About"));
     abh->setObjectName("h2");
     auto *abBtn = new QPushButton(tr("About Winter's Unified Controller…"));
@@ -279,6 +291,19 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     refreshGamepad();
 }
 
+// The labels of the rows (Name, Color, Opacity, Color) get the same width, the one the longest needs: a long word in
+// another language grows the column instead of being cut off, and the controls next to them still line up.
+void OptionsPage::showEvent(QShowEvent *ev)
+{
+    QWidget::showEvent(ev);
+    int w = Zoom::px(70);
+    for (QLabel *l : std::as_const(m_rowLabels)) {
+        l->ensurePolished();   // the font comes from the style sheet
+        w = qMax(w, l->fontMetrics().horizontalAdvance(l->text()) + 2 * l->margin() + 2);
+    }
+    for (QLabel *l : std::as_const(m_rowLabels)) l->setMinimumWidth(w);
+}
+
 // Saves while typing, so the restart button is highlighted with the very first changed letter (and back to normal if
 // the original name is typed again). An empty box is saved as the default name, but the text is left alone: it is
 // only filled in when the field loses focus (applyName), so typing is never interrupted.
@@ -304,15 +329,13 @@ void OptionsPage::refresh()
     m_back->setNeutral(m_theme->foreground());
     for (SvgButton *b : {m_reset, m_gpReset, m_svgRemove}) b->setNeutral(m_theme->foreground());
 
-    m_swatch->setStyleSheet(swatchCss
-                                .arg(m_theme->color().name()));
+    m_swatch->setStyleSheet(swatchCss(m_theme->color()));
     QSignalBlocker b(m_slider);
     m_slider->setValue(m_theme->opacity());
     m_pct->setText(QString("%1 %").arg(m_theme->opacity()));
 
     const QColor acc = Theme::accent();
-    m_gpSwatch->setStyleSheet(swatchCss
-                                  .arg(acc.name()));
+    m_gpSwatch->setStyleSheet(swatchCss(acc));
     m_gpPreview->setColor(m_theme->accentText());
 }
 

@@ -44,6 +44,9 @@ private:
     // added to any screen is translated with no extra code.
     void buildPages();
     void retranslateUi();
+    void scheduleRebuild();      // language or zoom changed: build the screens again (once, after all the changes)
+    void setupZoom();
+    void zoomBy(int steps);
     QWidget *buildMainPage(const QString &loadError);
     void rebuildCards();
     void relayoutCards(bool force = false);
@@ -72,6 +75,7 @@ private:
     I18n *m_i18n;
     QString m_loadError;
     bool m_retranslatePending = false;
+    int m_wheelAcc = 0;   // Ctrl + wheel units not yet worth a zoom step
     QWidget *m_root;
     QStackedWidget *m_stack;
     EditorPage *m_editor;

@@ -19,7 +19,7 @@ public:
     explicit GamepadIcon(QWidget *parent = nullptr);
     void setColor(const QColor &c) { m_color = c; update(); }
     void setSource(const QString &svgPath);   // reloads; falls back to the built-in icon if it cannot be read
-    QSize sizeHint() const override { return {120, 80}; }
+    QSize sizeHint() const override;
 
 protected:
     void paintEvent(QPaintEvent *) override;

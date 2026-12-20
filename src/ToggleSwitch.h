@@ -3,12 +3,14 @@
 #include <QEnterEvent>
 #include <QPropertyAnimation>
 
+#include "Zoom.h"
+
 class ToggleSwitch : public QAbstractButton {
     Q_OBJECT
     Q_PROPERTY(qreal offset READ offset WRITE setOffset)
 public:
     explicit ToggleSwitch(QWidget *parent = nullptr);
-    QSize sizeHint() const override { return {42, 24}; }
+    QSize sizeHint() const override { return {Zoom::px(42), Zoom::px(24)}; }
     qreal offset() const { return m_offset; }
     void setOffset(qreal v) { m_offset = v; update(); }
 
@@ -27,10 +29,10 @@ private:
 class ToggleBox : public QAbstractButton {
     Q_OBJECT
 public:
-    static constexpr int kSize = 38;
-    static constexpr int kInset = 8;   // how much smaller the green square is than the box, per side
+    static int boxSize() { return Zoom::px(38); }
+    static int boxInset() { return Zoom::px(8); }   // how much smaller the green square is than the box, per side
     explicit ToggleBox(QWidget *parent = nullptr);
-    QSize sizeHint() const override { return {kSize, kSize}; }
+    QSize sizeHint() const override { return {boxSize(), boxSize()}; }
 
 protected:
     void paintEvent(QPaintEvent *) override;

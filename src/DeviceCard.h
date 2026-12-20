@@ -17,7 +17,7 @@ class ToggleSwitch;
 class DeviceCard : public QFrame {
     Q_OBJECT
 public:
-    static constexpr int kSize = 216;
+    static int baseSize();   // side of a card at the current zoom (216 px at 100 %)
 
     DeviceCard(const DeviceInfo &d, const Theme *theme, QWidget *parent = nullptr);
     void setCardSize(int side) { setFixedSize(side, side); }   // cards shrink a little while the scroll bar is shown

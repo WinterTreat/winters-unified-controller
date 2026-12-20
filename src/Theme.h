@@ -25,6 +25,13 @@ public:
     // there is a single Theme per app. It tints: the controller toggles and shortcut boxes, the add / save
     // buttons, the sliders, focus borders and the icon of a captured controller.
     static QColor accent();
+    // Sizes of the opacity slider at the current zoom, both even so the handle is a perfect circle and the groove
+    // ends are exact half circles: groove = height of the bar, handle = outer diameter of the knob (border included).
+    struct SliderMetrics { int groove; int handle; };
+    static SliderMetrics sliderMetrics();
+    // Width of the vertical scroll bars at the current zoom: even, so the radius is exactly half of it (a radius above
+    // half the width makes Qt draw square corners). The layouts that leave room for the bar use this too.
+    static int scrollBarWidth();
     static QColor onAccent();                         // readable text / icon color on top of accent()
     static QColor accentHover();                      // accent() nudged towards onAccent(): visible on any color,
     static QColor accentPressed();                    // even on pure black or pure white

@@ -5,6 +5,7 @@
 #include "MainWindow.h"
 #include "SdlProbe.h"
 #include "Theme.h"
+#include "Zoom.h"
 
 #include <QApplication>
 #include <cstdio>
@@ -61,6 +62,7 @@ int main(int argc, char *argv[])
     const bool ok = store.load(path, &error);
 
     AppSettings settings(AppSettings::defaultPath());   // settings.json in ~/.config/winters-unified-controller
+    Zoom zoom(&settings);   // interface zoom (Ctrl + / Ctrl - / Ctrl + wheel); applies the saved level before any window exists
     Theme theme(&settings);
     I18n i18n(&settings);   // installs the translation chosen in Settings (or the desktop's) before any window exists
     MainWindow w(&store, &theme, &i18n, ok ? QString() : error);

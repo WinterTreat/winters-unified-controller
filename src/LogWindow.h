@@ -19,6 +19,7 @@ protected:
 
 private:
     void retranslate();
+    void applyZoom();
     void applyTheme();
 
     Theme *m_theme;

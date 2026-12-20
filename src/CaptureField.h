@@ -50,6 +50,8 @@ protected:
     void focusOutEvent(QFocusEvent *e) override;
     void hideEvent(QHideEvent *e) override;
     bool focusNextPrevChild(bool next) override;
+    void resizeEvent(QResizeEvent *e) override;
+    void changeEvent(QEvent *e) override;
 
 private:
     enum State { Idle, Waiting, Capturing };
@@ -64,11 +66,13 @@ private:
     void tick();
     void refresh();
     void setFlag(const char *prop, bool on);
+    void showElided();                   // sets the button text: what does not fit is replaced by "…"
 
     Mode m_mode;
     QPointer<ControllerMonitor> m_monitor;
     State m_state = Idle;
     QString m_value, m_placeholder;
+    QString m_shown;                     // full text of the button (the button itself may show it elided)
     QStringList m_collected;
     std::function<QString()> m_deviceName;
     QString m_notice;                    // short message shown instead of the value (e.g. no controller found)

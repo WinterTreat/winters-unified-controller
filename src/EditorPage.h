@@ -5,8 +5,10 @@
 #include <functional>
 
 class CaptureField;
+class QResizeEvent;
 class ControllerMonitor;
 class QComboBox;
+class SvgButton;
 class Theme;
 class QLabel;
 class QVBoxLayout;
@@ -22,6 +24,10 @@ public:
                  Theme *theme, QWidget *parent = nullptr);
 
     QString dst() const { return m_dst; }
+    // Width the name needs to be shown whole on one line (at the current font). EditorPage gives every row the widest
+    // one, so the names line up and none is cut by the capture box next to it.
+    int nameWidth() const;
+    void setNameWidth(int w);
     QString label() const { return m_label; }
     QString src() const;
     bool invert() const { return m_keptInvert; }   // not editable here: only carried over from the file
@@ -36,9 +42,23 @@ signals:
 private:
     QString m_dst;
     QString m_label;
+    QLabel *m_name;
     CaptureField *m_src;
     QWidget *m_clear;
     bool m_keptInvert = false;      // "invert_axes" already present in controllers.json: preserved as is, never offered
+};
+
+// What the editor holds at a moment, so the screen can be built again (new language / zoom) without losing what the
+// user was in the middle of.
+struct EditorSnapshot {
+    bool valid = false;
+    int index = -1;
+    DeviceInfo current;
+    QString name;
+    QStringList sources;      // one per fixed row, in the order of the rows
+    QList<bool> inverts;
+    QVector<MapRow> extraRows;
+    int scroll = 0;
 };
 
 // Pantalla para crear o editar un mando y su mapeo.
@@ -48,10 +68,13 @@ public:
     EditorPage(ConfigStore *store, Theme *theme, QWidget *parent = nullptr);
     void openNew();
     void openEdit(int index);
+    EditorSnapshot snapshot() const;
+    void restore(const EditorSnapshot &snap);
 
 protected:
     void showEvent(QShowEvent *ev) override;
     void hideEvent(QHideEvent *ev) override;
+    void resizeEvent(QResizeEvent *ev) override;
 
 signals:
     void finished();   // guardado o cancelado: volver a la pantalla principal
@@ -62,6 +85,7 @@ private:
     void fillStandard();
     void refreshDetected(bool manual);
     void updateHiddenNote();
+    void syncNameWidth();   // every row gets the same name column, as wide as the longest name needs (up to a limit)
     void trySave();
 
     ConfigStore *m_store;
@@ -70,6 +94,7 @@ private:
     DeviceInfo m_current;
     QLabel *m_title;
     QComboBox *m_name;
+    SvgButton *m_refresh = nullptr;   // square button next to the name: as tall as the field
     QLabel *m_detectInfo;
     QLabel *m_hiddenNote;
     QTimer *m_poll;
@@ -80,4 +105,5 @@ private:
     QVBoxLayout *m_rows;                    // the single column of groups
     Theme *m_theme;
     QScrollArea *m_scroll;
+    bool m_loaded = false;   // load() or restore() has run: there is something to snapshot
 };
