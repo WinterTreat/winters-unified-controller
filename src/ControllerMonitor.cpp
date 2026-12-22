@@ -112,6 +112,12 @@ double deflection(const input_absinfo &a, int value)
     return travel > 0 ? qAbs(double(value - a.value)) / travel : 0.0;
 }
 
+// Many controllers report a trigger twice: as an analog axis and as a button that fires somewhere along the pull.
+bool isTriggerButton(int code) { return code == BTN_TL2 || code == BTN_TR2; }
+
+// An axis that rests at one end of its range, like a trigger (sticks and hats rest in the middle).
+bool restsAtMinimum(const input_absinfo &a) { return a.value - a.minimum <= (a.maximum - a.minimum) / 20; }
+
 }  // namespace
 
 // What we need to know about one device to read it.
@@ -135,6 +141,7 @@ struct ControllerMonitor::Source {
     QHash<int, int> rawAbsValue;           // raw mode: latest value of those axes
     QSet<int> rawReturning;                // raw mode: axes not yet back at rest since the previous capture
     QSet<int> rawKeys;                     // raw mode: buttons that are down
+    QSet<int> rawHeldBack;                 // raw mode: BTN_TL2 / BTN_TR2 down, not reported (see evaluateRaw)
     bool dead = false;                     // closed by stop(); freed later (stop() can run from inside onReadable)
 };
 
@@ -345,14 +352,14 @@ void ControllerMonitor::evaluate(Source *s)
 
 // Raw mode: a button is "pressed" while it is down; an axis while it is far enough from its resting position
 // (a stick in either direction, a trigger pulled, a hat pushed). Reported by evdev name.
+// Exception: BTN_TL2 / BTN_TR2. If a trigger axis moves along with the button, only the axis is reported (it keeps
+// the analog travel), however fast or slow the pull was. A button with no axis is reported when it is let go.
 void ControllerMonitor::evaluateRaw(Source *s)
 {
     const double thr = m_store->analogThreshold();
     QSet<QString> now;
-    for (int code : std::as_const(s->rawKeys)) {
-        const QString n = codeNames().value(Code(EV_KEY, code));
-        if (!n.isEmpty()) now.insert(n);
-    }
+    QString pulled;           // the trigger axis that has moved the most, even if still short of the threshold
+    double pulledDev = 0.05;  // less than this is noise
     for (auto it = s->rawAbs.cbegin(); it != s->rawAbs.cend(); ++it) {
         const QString n = codeNames().value(Code(EV_ABS, it.key()));
         if (n.isEmpty()) continue;
@@ -363,7 +370,37 @@ void ControllerMonitor::evaluateRaw(Source *s)
             continue;
         }
         if (dev >= (s->active.contains(n) ? thr * 0.8 : thr)) now.insert(n);
+        if (dev > pulledDev && restsAtMinimum(a)) { pulled = n; pulledDev = dev; }
     }
+
+    bool triggerButtonDown = false;
+    for (int code : std::as_const(s->rawKeys)) {
+        const QString n = codeNames().value(Code(EV_KEY, code));
+        if (n.isEmpty()) continue;
+        if (isTriggerButton(code)) {
+            triggerButtonDown = true;
+            if (pulled.isEmpty()) s->rawHeldBack.insert(code);
+        } else {
+            now.insert(n);
+        }
+    }
+    if (triggerButtonDown && !pulled.isEmpty()) {
+        now.insert(pulled);
+        s->rawHeldBack.clear();
+    }
+
+    // Held back buttons that were let go without any axis moving: a digital trigger. Press now, release just below.
+    QSet<QString> tapped;
+    for (int code : {BTN_TL2, BTN_TR2})
+        if (!s->rawKeys.contains(code) && s->rawHeldBack.remove(code))
+            tapped.insert(codeNames().value(Code(EV_KEY, code)));
+    if (!tapped.isEmpty()) {
+        s->active = now;
+        s->active.unite(tapped);
+        recompute();
+        if (s->dead) return;
+    }
+
     if (now != s->active) {
         s->active = now;
         recompute();

@@ -12,6 +12,7 @@ class ControllerMonitor;
 //
 //  * Idle: shows its value (or a placeholder) and is just a clickable box.
 //  * Click: it listens for a few seconds (see the constants below). If nothing is pressed in that time it goes back to idle, value untouched.
+//    Clicking it again, or clicking anywhere that is not a capture field, cancels; clicking another field moves there.
 //  * Once something is pressed, the timeout no longer applies: everything pressed so far is collected (in the order
 //    it was pressed) and, as soon as ONE of those inputs is released, the capture ends and the field takes
 //    what it had collected. E.g. press LT, press RT, release either -> "LT + RT".
@@ -46,6 +47,7 @@ signals:
 
 protected:
     bool event(QEvent *e) override;
+    bool eventFilter(QObject *watched, QEvent *e) override;   // installed on the application while listening
     void keyPressEvent(QKeyEvent *e) override;
     void keyReleaseEvent(QKeyEvent *e) override;
     void focusOutEvent(QFocusEvent *e) override;

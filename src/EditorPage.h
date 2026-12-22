@@ -34,11 +34,9 @@ public:
     void setBinding(const QString &src, bool invert);
     void clearBinding() { setBinding({}, false); }
     void setInvalid(bool on);
-    void setLocked(bool locked);   // another row is capturing: this one cannot be touched
     void continueCapture();        // starts listening as the next step of a chain of captures
 
 signals:
-    void listeningChanged(bool listening);
     void captured();   // the user assigned this row by pressing a control
 
 private:
@@ -46,7 +44,6 @@ private:
     QString m_label;
     QLabel *m_name;
     CaptureField *m_src;
-    QWidget *m_clear;
     bool m_keptInvert = false;      // "invert_axes" already present in controllers.json: preserved as is, never offered
 };
 

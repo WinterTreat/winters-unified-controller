@@ -3,6 +3,7 @@
 #include "KeyboardInhibitor.h"
 #include "Zoom.h"
 
+#include <QApplication>
 #include <QEvent>
 #include <QFocusEvent>
 #include <QFontMetrics>
@@ -243,6 +244,7 @@ void CaptureField::startListening(bool chained)
     m_state = Waiting;
     m_left = kListenSeconds;
     m_ticker.start();
+    qApp->installEventFilter(this);
     refresh();
     emit listeningChanged(true);
 }
@@ -279,6 +281,7 @@ void CaptureField::endDrain(bool notify)
 void CaptureField::stopListening(bool keepKeyboardGuard)
 {
     m_ticker.stop();
+    qApp->removeEventFilter(this);
     if (s_active == this) s_active = nullptr;
     if (m_mode == Keyboard && !keepKeyboardGuard) releaseGuard();
     if (m_mode != Keyboard && m_monitor) m_monitor->stop();
@@ -341,6 +344,17 @@ bool CaptureField::event(QEvent *e)
         return true;
     }
     return QPushButton::event(e);
+}
+
+// A click outside the capture fields cancels. It is not consumed: whatever was clicked still gets it. A click on an
+// enabled field is left to that field (itself: cancels; another one: takes over).
+bool CaptureField::eventFilter(QObject *watched, QEvent *e)
+{
+    if ((e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseButtonDblClick) && watched->isWidgetType()) {
+        const auto *field = qobject_cast<CaptureField *>(watched);
+        if (!field || !field->isEnabled()) cancel();
+    }
+    return QPushButton::eventFilter(watched, e);
 }
 
 bool CaptureField::focusNextPrevChild(bool next)

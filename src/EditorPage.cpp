@@ -101,8 +101,6 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
     h->addWidget(m_src, 1, Qt::AlignVCenter);
     h->addWidget(clear, 0, Qt::AlignVCenter);
 
-    m_clear = clear;
-    connect(m_src, &CaptureField::listeningChanged, this, &MapRowWidget::listeningChanged);
     connect(clear, &QAbstractButton::clicked, this, [this] { clearBinding(); });
     // Pressing a different physical control makes the carried-over flag meaningless.
     connect(m_src, &CaptureField::captured, this, [this] {
@@ -135,12 +133,6 @@ void MapRowWidget::setBinding(const QString &src, bool invert)
 }
 
 void MapRowWidget::setInvalid(bool on) { m_src->setInvalid(on); }
-
-void MapRowWidget::setLocked(bool locked)
-{
-    m_src->setEnabled(!locked);
-    m_clear->setEnabled(!locked);
-}
 
 // -------------------------------------------------------------- pantalla
 
@@ -295,14 +287,6 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     m_poll = new QTimer(this);   // hotplug: the list follows the controllers being connected / unplugged
     m_poll->setInterval(1500);
     connect(m_poll, &QTimer::timeout, this, [this] { refreshDetected(false); });
-    // One change at a time: while a field is waiting for a press, the rest of the mapping is locked.
-    for (MapRowWidget *w : std::as_const(m_rowWidgets))
-        connect(w, &MapRowWidget::listeningChanged, this, [this, w, stdBtn, clear](bool on) {
-            for (MapRowWidget *other : std::as_const(m_rowWidgets))
-                if (other != w) other->setLocked(on);
-            stdBtn->setEnabled(!on);
-            clear->setEnabled(!on);
-        });
     // Once a row is assigned, the next one starts listening by itself. Queued: the capture ends from inside the
     // monitor's own signal, which has to return before the device can be opened again.
     for (MapRowWidget *w : std::as_const(m_rowWidgets))
