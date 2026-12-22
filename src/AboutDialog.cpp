@@ -3,14 +3,35 @@
 #include "Zoom.h"
 
 #include <QApplication>
+#include <QFile>
 #include <QHBoxLayout>
-#include <QIcon>
 #include <QLabel>
 #include <QPainter>
 #include <QPushButton>
+#include <QSvgRenderer>
 #include <QVBoxLayout>
 
 static constexpr const char *kProjectUrl = "https://github.com/WinterTreat/winters-unified-controller";
+
+// The app logo with its gamepad painted in `color`. The window and menu icons keep the default green: only
+// this dialog follows the user's accent. The logo's green is Theme::kDefaultAccent, so that is what gets replaced.
+static QPixmap tintedLogo(const QColor &color, int side, qreal dpr)
+{
+    QPixmap pm(QSize(side, side) * dpr);
+    pm.fill(Qt::transparent);
+
+    QFile file(QStringLiteral(":/icons/winters-unified-controller-gui.svg"));
+    if (file.open(QIODevice::ReadOnly)) {
+        QByteArray svg = file.readAll();
+        svg.replace(Theme::kDefaultAccent, color.name().toLatin1());
+        QSvgRenderer renderer(svg);
+        QPainter p(&pm);
+        p.setRenderHint(QPainter::Antialiasing);
+        renderer.render(&p, QRectF(QPointF(0, 0), QSizeF(pm.size())));
+    }
+    pm.setDevicePixelRatio(dpr);
+    return pm;
+}
 
 AboutDialog::AboutDialog(Theme *theme, QWidget *parent) : QDialog(parent), m_theme(theme)
 {
@@ -24,7 +45,7 @@ AboutDialog::AboutDialog(Theme *theme, QWidget *parent) : QDialog(parent), m_the
     v->setSpacing(Zoom::px(6));
 
     auto *icon = new QLabel;
-    icon->setPixmap(QIcon(":/icons/winters-unified-controller-gui.svg").pixmap(Zoom::px(96), Zoom::px(96)));
+    icon->setPixmap(tintedLogo(Theme::accent(), Zoom::px(96), devicePixelRatioF()));
     icon->setAlignment(Qt::AlignCenter);
     v->addWidget(icon);
     v->addSpacing(Zoom::px(8));
