@@ -105,6 +105,13 @@ const QHash<Code, QString> &codeNames()
     return v;
 }
 
+// How far an axis is from its resting position (`a.value`), 0..1 of the farthest it can go from there.
+double deflection(const input_absinfo &a, int value)
+{
+    const double travel = qMax(a.value - a.minimum, a.maximum - a.value);
+    return travel > 0 ? qAbs(double(value - a.value)) / travel : 0.0;
+}
+
 }  // namespace
 
 // What we need to know about one device to read it.
@@ -126,6 +133,7 @@ struct ControllerMonitor::Source {
     QSet<QString> active;                  // controls this source holds down right now
     QHash<int, input_absinfo> rawAbs;      // raw mode: every axis the device has (with its resting value)
     QHash<int, int> rawAbsValue;           // raw mode: latest value of those axes
+    QSet<int> rawReturning;                // raw mode: axes not yet back at rest since the previous capture
     QSet<int> rawKeys;                     // raw mode: buttons that are down
     bool dead = false;                     // closed by stop(); freed later (stop() can run from inside onReadable)
 };
@@ -192,9 +200,10 @@ int ControllerMonitor::start()
                                                        .arg(m_store->virtualProduct(), 4, 16, QChar('0')));
 }
 
-int ControllerMonitor::startRaw(const QString &deviceName)
+int ControllerMonitor::startRaw(const QString &deviceName, bool keepRest)
 {
     stop();
+    if (!keepRest) m_rest.clear();
     m_denied = 0;
     m_virtualPresent = false;
     m_raw = true;
@@ -284,8 +293,13 @@ void ControllerMonitor::openSource(const QString &devPath, const DeviceInfoRef &
             if (!isAbs(it.value())) continue;
             input_absinfo info{};
             if (ioctl(fd, EVIOCGABS(it.value().second), &info) == 0 && info.maximum != info.minimum) {
-                s->rawAbs.insert(it.value().second, info);
-                s->rawAbsValue.insert(it.value().second, info.value);
+                const int code = it.value().second;
+                const int now = info.value;
+                info.value = m_rest[devPath].value(code, now);   // from here on, `value` is the resting position
+                m_rest[devPath].insert(code, info.value);
+                s->rawAbs.insert(code, info);
+                s->rawAbsValue.insert(code, now);
+                if (deflection(info, now) >= m_store->analogThreshold() * 0.5) s->rawReturning.insert(code);
             }
         }
     } else if (!ref.isVirtual) {
@@ -343,9 +357,11 @@ void ControllerMonitor::evaluateRaw(Source *s)
         const QString n = codeNames().value(Code(EV_ABS, it.key()));
         if (n.isEmpty()) continue;
         const input_absinfo &a = it.value();
-        const double travel = qMax(a.value - a.minimum, a.maximum - a.value);   // farthest the axis can go from rest
-        if (travel <= 0) continue;
-        const double dev = qAbs(double(s->rawAbsValue.value(it.key(), a.value) - a.value)) / travel;
+        const double dev = deflection(a, s->rawAbsValue.value(it.key(), a.value));
+        if (s->rawReturning.contains(it.key())) {
+            if (dev < thr * 0.5) s->rawReturning.remove(it.key());
+            continue;
+        }
         if (dev >= (s->active.contains(n) ? thr * 0.8 : thr)) now.insert(n);
     }
     if (now != s->active) {

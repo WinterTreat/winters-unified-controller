@@ -88,7 +88,7 @@ then log out and back in.
 
 1. Open the app and press **+** to add a controller.
 2. Pick your connected controller from the list (or type its exact name).
-3. Map the controls: click a field and press the matching control on your controller. **Standard mapping** fills everything 1 to 1 in one click.
+3. Map the controls: click a field and press the matching control on your controller; the next field then starts listening by itself (and the list scrolls along), so you can go through them all in one pass. Press nothing for a few seconds to stop. **Standard mapping** fills everything 1 to 1 in one click.
 4. Press **Save**.
 5. Press **Start service**. The first time, you'll be asked for your password once; after that, start/stop/restart works without one.
 6. Optional: open **Keyboard shortcuts** to create combos that press keys on your keyboard.

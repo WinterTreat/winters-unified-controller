@@ -105,7 +105,16 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
     connect(m_src, &CaptureField::listeningChanged, this, &MapRowWidget::listeningChanged);
     connect(clear, &QAbstractButton::clicked, this, [this] { clearBinding(); });
     // Pressing a different physical control makes the carried-over flag meaningless.
-    connect(m_src, &CaptureField::captured, this, [this] { m_keptInvert = false; });
+    connect(m_src, &CaptureField::captured, this, [this] {
+        m_keptInvert = false;
+        emit captured();
+    });
+}
+
+void MapRowWidget::continueCapture()
+{
+    m_src->setFocus(Qt::OtherFocusReason);   // Esc stops the chain
+    m_src->startListening(true);
 }
 
 int MapRowWidget::nameWidth() const
@@ -229,6 +238,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
         for (const CodeLabel &t : targets) {
             auto *w = new MapRowWidget(t, m_monitor, deviceName, theme);
             m_rowWidgets.push_back(w);
+            m_screenOrder.push_back(w);
             gl->addWidget(w);
         }
         m_rows->addWidget(g);
@@ -293,8 +303,22 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
             stdBtn->setEnabled(!on);
             clear->setEnabled(!on);
         });
+    // Once a row is assigned, the next one starts listening by itself. Queued: the capture ends from inside the
+    // monitor's own signal, which has to return before the device can be opened again.
+    for (MapRowWidget *w : std::as_const(m_rowWidgets))
+        connect(w, &MapRowWidget::captured, this, [this, w] { captureAfter(w); }, Qt::QueuedConnection);
     connect(stdBtn, &QPushButton::clicked, this, &EditorPage::fillStandard);
     connect(clear, &QPushButton::clicked, this, &EditorPage::clearBindings);
+}
+
+void EditorPage::captureAfter(MapRowWidget *row)
+{
+    const int next = m_screenOrder.indexOf(row) + 1;
+    if (!isVisible() || next <= 0 || next >= m_screenOrder.size()) return;   // left the screen, or that was the last
+    MapRowWidget *w = m_screenOrder.at(next);
+    // Scrolls only when needed, keeping a couple of the following rows in sight.
+    m_scroll->ensureWidgetVisible(w, 0, 2 * rowH());
+    w->continueCapture();
 }
 
 void EditorPage::openNew()

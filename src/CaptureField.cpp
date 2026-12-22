@@ -192,7 +192,7 @@ void CaptureField::changeEvent(QEvent *e)
     if (e->type() == QEvent::FontChange || e->type() == QEvent::StyleChange) showElided();
 }
 
-void CaptureField::startListening()
+void CaptureField::startListening(bool chained)
 {
     if (m_state != Idle || !isEnabled()) return;
     if (s_active && s_active != this) s_active->cancel();   // a single field listens at a time
@@ -207,7 +207,7 @@ void CaptureField::startListening()
             QTimer::singleShot(2000, this, [this] { if (m_state == Idle) { m_notice.clear(); refresh(); } });
             return;
         }
-        const int opened = !m_monitor ? 0 : (m_mode == Physical ? m_monitor->startRaw(device) : m_monitor->start());
+        const int opened = !m_monitor ? 0 : (m_mode == Physical ? m_monitor->startRaw(device, chained) : m_monitor->start());
         if (opened == 0) {
             // Nothing to listen to: tell the user for a moment instead of waiting for nothing.
             if (m_mode == Physical && m_monitor && m_monitor->deniedCount() > 0)

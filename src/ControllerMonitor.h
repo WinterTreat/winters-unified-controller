@@ -29,7 +29,9 @@ public:
     // Opens only the physical controller called `deviceName` and reports its RAW controls (BTN_SOUTH, ABS_X...)
     // through rawPressed / rawReleased, without any mapping. Used to capture "which control is this?" in the editor.
     // Axes count as pressed when they move away from their resting position. Returns how many devices were opened.
-    int startRaw(const QString &deviceName);
+    // With `keepRest` the resting positions read by the previous startRaw() are reused, and an axis that is still away
+    // from its own is ignored until it gets back: a trigger being let go must not count as a new press.
+    int startRaw(const QString &deviceName, bool keepRest = false);
     void stop();
     bool isActive() const { return !m_sources.isEmpty(); }
     // After a start() that returned 0: how many device nodes exist but could not be read (permissions), and
@@ -61,5 +63,6 @@ private:
     bool m_virtualPresent = false;
     QString m_diagnostics;
     bool m_raw = false;     // startRaw() mode: raw codes instead of virtual-controller control names
+    QHash<QString, QHash<int, int>> m_rest;   // raw mode: device node -> axis -> resting value
     QSet<QString> m_down;   // controls currently pressed (union of all sources)
 };

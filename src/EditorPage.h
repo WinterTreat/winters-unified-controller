@@ -35,9 +35,11 @@ public:
     void clearBinding() { setBinding({}, false); }
     void setInvalid(bool on);
     void setLocked(bool locked);   // another row is capturing: this one cannot be touched
+    void continueCapture();        // starts listening as the next step of a chain of captures
 
 signals:
     void listeningChanged(bool listening);
+    void captured();   // the user assigned this row by pressing a control
 
 private:
     QString m_dst;
@@ -85,6 +87,7 @@ private:
     void fillStandard();
     void refreshDetected(bool manual);
     void updateHiddenNote();
+    void captureAfter(MapRowWidget *row);   // moves on to the row below `row` on screen
     void syncNameWidth();   // every row gets the same name column, as wide as the longest name needs (up to a limit)
     void trySave();
 
@@ -101,6 +104,7 @@ private:
     QStringList m_detected;
     QStringList m_nodes;   // /dev/input as of the last detection   // names currently in the list (to repopulate only when they change)
     QVector<MapRowWidget *> m_rowWidgets;   // fixed: one per control of the virtual controller
+    QVector<MapRowWidget *> m_screenOrder;  // the same rows, top to bottom as shown
     QVector<MapRow> m_extraRows;            // rows of an existing file that the fixed layout cannot show: kept as they are
     QVBoxLayout *m_rows;                    // the single column of groups
     Theme *m_theme;

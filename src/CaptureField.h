@@ -36,7 +36,8 @@ public:
     void setInvalid(bool on);
     void setDeviceNameProvider(std::function<QString()> f) { m_deviceName = std::move(f); }   // Physical mode
     bool isListening() const { return m_state != Idle; }
-    void startListening();
+    // `chained`: this capture follows another one, so a control may still be on its way back to rest (Physical mode).
+    void startListening(bool chained = false);
     void cancel();
 
 signals:
