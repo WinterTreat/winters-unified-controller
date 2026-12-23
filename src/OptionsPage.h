@@ -52,7 +52,6 @@ private:
     QPushButton *m_gpSwatch;
     SvgButton *m_gpReset;
     GamepadPicker *m_gpPreview;
-    SvgButton *m_svgRemove;
     QComboBox *m_language;
     QComboBox *m_mode;   // light / dark
     QList<QLabel *> m_rowLabels;   // left column of the rows: they all get the width of the longest

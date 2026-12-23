@@ -29,22 +29,41 @@ private:
     QColor m_color;
 };
 
-// The controller icon as a button (Settings): under the pointer, or with the keyboard focus, the icon dims and a
-// pencil appears on top of it.
+// The controller icon as a button (Settings): under the pointer, or with the keyboard focus, the icon dims and the
+// button splits in two halves: the left one (gray, pencil) chooses another icon, the right one (red, restart)
+// restores the default one. With the keyboard, Left / Right pick the half and Space activates it.
 class GamepadPicker : public QAbstractButton {
     Q_OBJECT
 public:
     explicit GamepadPicker(QWidget *parent = nullptr);
     void setColor(const QColor &c) { m_color = c; update(); }
-    void setOverlayColor(const QColor &c) { m_overlay = c; update(); }   // the pencil and the hover background
+    void setOverlayColor(const QColor &c) { m_overlay = c; update(); }   // the pencil and the gray background
     void setSource(const QString &svgPath);   // reloads; falls back to the built-in icon if it cannot be read
+    void setTips(const QString &edit, const QString &reset);   // tooltip and accessible name of each half
+    void setResetEnabled(bool on);   // off: the red half is faded and does nothing
+
+signals:
+    void editRequested();
+    void resetRequested();
 
 protected:
     void paintEvent(QPaintEvent *) override;
+    void mousePressEvent(QMouseEvent *) override;
+    void mouseMoveEvent(QMouseEvent *) override;
+    void keyPressEvent(QKeyEvent *) override;
+    void focusInEvent(QFocusEvent *) override;
+    bool hitButton(const QPoint &pos) const override;
 
 private:
-    QSvgRenderer m_renderer, m_pencil;
+    enum Half { Edit, Reset };
+    Half halfAt(const QPoint &pos) const { return pos.x() < width() / 2 ? Edit : Reset; }
+    void setHalf(Half h);
+
+    QSvgRenderer m_renderer, m_pencil, m_restart;
     QColor m_color, m_overlay;
+    QString m_editTip, m_resetTip;
+    Half m_half = Edit;
+    bool m_resetEnabled = true;
 };
 
 // Botón que solo muestra un SVG de resources/ (sin texto), con fondo opcional.

@@ -3,7 +3,10 @@
 #include "Ui.h"
 
 #include <QImage>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 
 // Visible shape of an image: bounding box and alpha-weighted centroid, in image pixels.
 struct InkMetrics { bool valid = false; QPointF bboxCenter, centroid; };
@@ -105,11 +108,71 @@ void GamepadIcon::paintEvent(QPaintEvent *)
 
 GamepadPicker::GamepadPicker(QWidget *parent)
     : QAbstractButton(parent), m_renderer(QStringLiteral(":/icons/gamepad.svg")),
-      m_pencil(QStringLiteral(":/icons/edit.svg")), m_color(200, 200, 200, 140), m_overlay(Qt::white)
+      m_pencil(QStringLiteral(":/icons/edit.svg")), m_restart(QStringLiteral(":/icons/restart.svg")),
+      m_color(200, 200, 200, 140), m_overlay(Qt::white)
 {
     setCursor(Qt::PointingHandCursor);
     setAttribute(Qt::WA_Hover);   // repaints when the pointer enters / leaves
     setFocusPolicy(Qt::TabFocus);
+    setMouseTracking(true);   // to know which half is under the pointer
+    connect(this, &QAbstractButton::clicked, this, [this] {
+        if (m_half == Edit) emit editRequested();
+        else if (m_resetEnabled) emit resetRequested();
+    });
+}
+
+void GamepadPicker::setTips(const QString &edit, const QString &reset)
+{
+    m_editTip = edit;
+    m_resetTip = reset;
+    setHalf(m_half);
+}
+
+void GamepadPicker::setResetEnabled(bool on)
+{
+    m_resetEnabled = on;
+    setHalf(m_half);
+}
+
+void GamepadPicker::setHalf(Half h)
+{
+    m_half = h;
+    const QString &tip = h == Edit ? m_editTip : m_resetTip;
+    setToolTip(tip);
+    setAccessibleName(tip);
+    setCursor(h == Reset && !m_resetEnabled ? Qt::ArrowCursor : Qt::PointingHandCursor);
+    update();
+}
+
+void GamepadPicker::mousePressEvent(QMouseEvent *ev)
+{
+    setHalf(halfAt(ev->position().toPoint()));
+    QAbstractButton::mousePressEvent(ev);
+}
+
+void GamepadPicker::mouseMoveEvent(QMouseEvent *ev)
+{
+    if (!isDown() && !(ev->buttons() & Qt::LeftButton)) setHalf(halfAt(ev->position().toPoint()));
+    QAbstractButton::mouseMoveEvent(ev);
+}
+
+void GamepadPicker::keyPressEvent(QKeyEvent *ev)
+{
+    if (ev->key() == Qt::Key_Left) setHalf(Edit);
+    else if (ev->key() == Qt::Key_Right) setHalf(Reset);
+    else QAbstractButton::keyPressEvent(ev);
+}
+
+void GamepadPicker::focusInEvent(QFocusEvent *ev)
+{
+    setHalf(Edit);
+    QAbstractButton::focusInEvent(ev);
+}
+
+// Pressing on one half and releasing on the other cancels the click.
+bool GamepadPicker::hitButton(const QPoint &pos) const
+{
+    return rect().contains(pos) && halfAt(pos) == m_half;
 }
 
 void GamepadPicker::setSource(const QString &svgPath)
@@ -127,20 +190,33 @@ void GamepadPicker::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     const bool active = underMouse() || hasFocus();
     QColor icon = m_color;
+    const int mid = width() / 2;
+    const QRect left(0, 0, mid, height()), right(mid, 0, width() - mid, height());
     if (active) {
-        QColor back = m_overlay;
-        back.setAlpha(isDown() ? 42 : 20);
-        p.setPen(Qt::NoPen);
-        p.setBrush(back);
-        p.drawRoundedRect(QRectF(rect()), Ui::px(6), Ui::px(6));
+        QPainterPath round;
+        round.addRoundedRect(QRectF(rect()), Ui::px(6), Ui::px(6));
+        QColor gray = m_overlay;
+        gray.setAlpha(m_half != Edit ? 20 : isDown() ? 64 : 42);
+        QColor red("#e04646");
+        red.setAlpha(!m_resetEnabled ? 80 : m_half != Reset ? 160 : isDown() ? 255 : 220);
+        p.save();
+        p.setClipPath(round);
+        p.fillRect(left, gray);
+        p.fillRect(right, red);
+        p.restore();
         icon.setAlphaF(icon.alphaF() * 0.3f);
     }
     const qreal m = Ui::px(2);   // air between the icon and the edge of the hover background
     Icons::drawTinted(p, m_renderer, QRectF(rect()).adjusted(m, m, -m, -m), icon);
     if (active) {
         const qreal side = Ui::px(24);
-        const QRectF box((width() - side) / 2, (height() - side) / 2, side, side);
-        Icons::drawTinted(p, m_pencil, box, m_overlay, true);
+        auto centeredIn = [side](const QRect &r) {
+            return QRectF(r.x() + (r.width() - side) / 2, r.y() + (r.height() - side) / 2, side, side);
+        };
+        Icons::drawTinted(p, m_pencil, centeredIn(left), m_overlay, true);
+        QColor white(Qt::white);
+        if (!m_resetEnabled) white.setAlpha(110);
+        Icons::drawTinted(p, m_restart, centeredIn(right), white, true);
     }
 }
 

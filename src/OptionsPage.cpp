@@ -13,7 +13,6 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
-#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -267,24 +266,21 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     auto *sh = new QLabel(tr("Controller icon"));
     sh->setObjectName("h2");
 
-    // The icon (click it to choose another) is centered under the title; the button that restores the default one
-    // is next to it. Title and icon share a grid column, so this holds whatever the length of the translated title.
-    auto *grid = new QGridLayout;
-    grid->setContentsMargins(0, 0, 0, 0);
-    grid->setHorizontalSpacing(Ui::px(10));
-    grid->setVerticalSpacing(Ui::px(2));
+    // Title and icon are centered in the card. They share a column, so the hover background of the icon is as wide as
+    // the title, whatever the length of the translation.
+    auto *column = new QVBoxLayout;
+    column->setSpacing(Ui::px(2));
     m_gpPreview = new GamepadPicker;
-    // The hover background is as wide as the title: the button has no alignment flag, so it fills the column.
     m_gpPreview->setFixedHeight(Ui::px(72));
     m_gpPreview->setMinimumWidth(Ui::px(72));   // for very short translations
-    m_gpPreview->setToolTip(tr("Choose icon…"));
-    m_gpPreview->setAccessibleName(tr("Choose icon…"));
-    m_svgRemove = makeResetButton(tr("Restore default icon"));
-    grid->addWidget(sh, 0, 0, Qt::AlignHCenter);
-    grid->addWidget(m_gpPreview, 1, 0);
-    grid->addWidget(m_svgRemove, 1, 1, Qt::AlignVCenter);
-    grid->setColumnStretch(2, 1);   // everything stays against the left edge
-    sv->addLayout(grid);
+    m_gpPreview->setTips(tr("Choose icon…"), tr("Restore default icon"));
+    column->addWidget(sh, 0, Qt::AlignHCenter);
+    column->addWidget(m_gpPreview);
+    auto *centered = new QHBoxLayout;   // equal air at both sides of the column
+    centered->addStretch(1);
+    centered->addLayout(column);
+    centered->addStretch(1);
+    sv->addLayout(centered);
     sv->addStretch(1);
     lookRow->addWidget(svgPanel, 1);
 
@@ -336,8 +332,8 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
         if (c.isValid()) m_theme->setAccent(c);
     });
     connect(m_gpReset, &QAbstractButton::clicked, m_theme, &Theme::resetAccent);
-    connect(m_gpPreview, &QAbstractButton::clicked, this, &OptionsPage::chooseSvg);
-    connect(m_svgRemove, &QAbstractButton::clicked, m_theme, &Theme::clearCustomGamepadSvg);
+    connect(m_gpPreview, &GamepadPicker::editRequested, this, &OptionsPage::chooseSvg);
+    connect(m_gpPreview, &GamepadPicker::resetRequested, m_theme, &Theme::clearCustomGamepadSvg);
     connect(m_theme, &Theme::gamepadChanged, this, &OptionsPage::refreshGamepad);
     connect(m_language, &QComboBox::activated, this, &OptionsPage::languageChosen);
     connect(m_mode, &QComboBox::activated, this, &OptionsPage::themeChosen);
@@ -400,7 +396,7 @@ void OptionsPage::applyPauseApps(const QString &text)
 void OptionsPage::refresh()
 {
     m_back->setNeutral(m_theme->foreground());
-    for (SvgButton *b : {m_reset, m_gpReset, m_svgRemove}) b->setNeutral(m_theme->foreground());
+    for (SvgButton *b : {m_reset, m_gpReset}) b->setNeutral(m_theme->foreground());
 
     const QString resetTip = tr("Restore default color and opacity (%1, 100 %)").arg(m_theme->defaultColor());
     m_reset->setToolTip(resetTip);
@@ -435,7 +431,7 @@ void OptionsPage::refreshGamepad()
     m_gpPreview->setSource(m_theme->gamepadSvgPath());
     m_gpPreview->setColor(m_theme->accentText());
     const bool custom = m_theme->hasCustomGamepadSvg();
-    m_svgRemove->setEnabled(custom);
+    m_gpPreview->setResetEnabled(custom);
 }
 
 // Saving and applying the language swaps the translators; MainWindow then rebuilds every screen (this one too).
