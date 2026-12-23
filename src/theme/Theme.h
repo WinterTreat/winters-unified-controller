@@ -12,7 +12,7 @@ public:
     static constexpr const char *kDefaultColor = "#141618";        // default background of the dark theme
     static constexpr const char *kDefaultLightColor = "#eef0f3";   // default background of the light theme
     static constexpr int kMinOpacity = 20;
-    static constexpr const char *kDefaultAccent = "#3ecf6e";   // accent color of the app (toggles, buttons, sliders...)
+    static constexpr const char *kDefaultAccent = "#aaaaff";   // accent color of the app (toggles, buttons, sliders...)
     static constexpr const char *kDefaultGamepadSvg = ":/icons/gamepad.svg";   // built in, always available
 
     explicit Theme(AppSettings *settings, QObject *parent = nullptr);

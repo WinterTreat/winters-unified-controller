@@ -13,8 +13,8 @@
 
 static constexpr const char *kProjectUrl = "https://github.com/WinterTreat/winters-unified-controller";
 
-// The app logo with its gamepad painted in `color`. The window and menu icons keep the default green: only
-// this dialog follows the user's accent. The logo's green is Theme::kDefaultAccent, so that is what gets replaced.
+// The app logo with its gamepad painted in `color`. The window and menu icons keep the default color: only
+// this dialog follows the user's accent. The logo's color is Theme::kDefaultAccent, so that is what gets replaced.
 static QPixmap tintedLogo(const QColor &color, int side, qreal dpr)
 {
     QPixmap pm(QSize(side, side) * dpr);

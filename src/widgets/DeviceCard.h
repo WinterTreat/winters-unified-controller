@@ -13,7 +13,7 @@ class ToggleSwitch;
 
 // Recuadro cuadrado de un mando: nombre arriba, icono al centro,
 // editar/eliminar abajo a la izquierda, toggle abajo a la derecha.
-// El icono toma el color elegido en Opciones (verde por defecto) cuando el servicio anuncia que capturó el mando.
+// El icono toma el color elegido en Opciones (#aaaaff por defecto) cuando el servicio anuncia que capturó el mando.
 class DeviceCard : public QFrame {
     Q_OBJECT
 public:

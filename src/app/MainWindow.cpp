@@ -68,7 +68,7 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QStri
     });
     connect(m_theme, &Theme::changed, this, &MainWindow::applyTheme);
 
-    // Servicio: los logs (journalctl) alimentan la ventana de logs y deciden qué mandos se pintan en verde.
+    // Servicio: los logs (journalctl) alimentan la ventana de logs y deciden qué mandos se pintan con el color de acento.
     connect(m_service, &ServiceController::logLine, m_logs, &LogWindow::appendLine);
     connect(m_service, &ServiceController::connectedChanged, this, &MainWindow::refreshConnected);
     connect(m_service, &ServiceController::stateChanged, this, [this] { updateButtons(); });
@@ -456,7 +456,7 @@ void MainWindow::clearCardDrag()
 
 void MainWindow::refreshConnected()
 {
-    // Verde solo cuando winters-unified-controller.py anunció (en sus logs) que tomó ese mando.
+    // Color de acento solo cuando winters-unified-controller.py anunció (en sus logs) que tomó ese mando.
     const QSet<QString> captured = m_service->connectedNames();
     for (int i = 0; i < m_cards.size(); ++i)
         m_cards[i]->setConnected(captured.contains(InputProbe::normalize(m_store->device(i).name)));
