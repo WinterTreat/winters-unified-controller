@@ -2,13 +2,22 @@
 """
 Winter's Unified Controller
 ---------------------------
-Keeps ONE virtual controller (uinput) called "Winter's Unified Controller", with a fixed
-Xbox 360-style profile, always active while the program is running, whether or
+Keeps ONE virtual controller called "Winter's Unified Controller", with a fixed
+Xbox 360-style set of controls, always active while the program is running, whether or
 not a physical controller is connected.
 
 When a controller listed in controllers.json is connected, its controls are
 translated to the virtual profile according to its "mapping", normalizing the
 ranges of the analog axes, and the physical controller gets locked.
+
+Virtual controller type ("virtual_type" in the JSON):
+  - "sinput" (default): a HID device created through /dev/uhid that speaks SInput
+    (https://docs.handheldlegend.com/s/sinput). SDL 3.4+ reads its gyro and
+    accelerometer and shows "virtual_name". It always uses the SInput USB IDs
+    2e8a:10c6 ("virtual_vendor"/"virtual_product" only affect the keyboard).
+  - "xbox": the previous uinput gamepad, without motion.
+Motion is forwarded from the physical controller's motion sensor device, if the
+kernel driver exposes one.
 
 "mapping" format: {"physical_code": "virtual_code"}
   - button -> button
@@ -46,6 +55,7 @@ To see the codes of a physical controller: sudo evtest /dev/input/eventXX
 Usage:
     sudo pacman -S python-evdev
     sudo modprobe uinput
+    sudo modprobe uhid
     sudo python winters-unified-controller.py [path/to/controllers.json]
 
 The GUI runs this script as the systemd service winters-unified-controller.service
@@ -60,7 +70,9 @@ import asyncio
 import json
 import os
 import signal
+import struct
 import sys
+import time
 from pathlib import Path
 
 import evdev
@@ -368,6 +380,268 @@ class VirtualPad:
         self.ui.close()
 
 
+# ----------------------------------------------- SInput virtual controller (uhid)
+
+SINPUT_VENDOR, SINPUT_PRODUCT = 0x2E8A, 0x10C6
+
+# /dev/uhid event types (linux/uhid.h)
+UHID_DESTROY, UHID_OPEN, UHID_CLOSE, UHID_OUTPUT = 1, 4, 5, 6
+UHID_GET_REPORT, UHID_GET_REPORT_REPLY, UHID_CREATE2, UHID_INPUT2 = 9, 10, 11, 12
+UHID_SET_REPORT, UHID_SET_REPORT_REPLY = 13, 14
+UHID_EVENT_SIZE = 4380
+
+# Full scale of the raw IMU values we send (announced to SDL in the features reply)
+ACCEL_RANGE_G, GYRO_RANGE_DPS = 8, 2048
+REPORT_PERIOD_S = 0.004
+# At rest, lying flat: 1 g on the "up" axis (SDL frame: x right, y up, z towards the player)
+MOTION_REST = ((0.0, 1.0, 0.0), (0.0, 0.0, 0.0))     # (accel in g, gyro in deg/s)
+
+
+def _button_usages(*usages):
+    """One 1-bit button per usage; 0 = bit that evdev must ignore."""
+    out = bytearray()
+    for u in usages:
+        if u:
+            out += bytes([0x05, 0x09, 0x09, u, 0x95, 0x01, 0x81, 0x02])
+        else:
+            out += bytes([0x95, 0x01, 0x81, 0x03])
+    return bytes(out)
+
+
+# The HID descriptor is what the kernel uses to build the evdev gamepad (for programs
+# without SInput support). SDL ignores it and parses the raw 64-byte reports.
+SINPUT_DESCRIPTOR = b"".join((
+    bytes([0x05, 0x01, 0x09, 0x05, 0xA1, 0x01,              # Generic Desktop, Gamepad
+           0x85, 0x01,                                      # report 1: input
+           0x06, 0x00, 0xFF, 0x09, 0x01, 0x75, 0x08, 0x95, 0x02, 0x81, 0x03,  # power
+           0x15, 0x00, 0x25, 0x01, 0x75, 0x01]),
+    # byte 3: east, south, north, west, d-pad x4 (kernel reads the hat below instead)
+    _button_usages(2, 1, 4, 5, 0, 0, 0, 0),
+    # byte 4: L3, R3, LB, RB, digital triggers and paddles (unused)
+    _button_usages(14, 15, 7, 8, 0, 0, 0, 0),
+    # byte 5: start, back, guide
+    _button_usages(12, 11, 13, 0, 0, 0, 0, 0),
+    _button_usages(0, 0, 0, 0, 0, 0, 0, 0),                 # byte 6
+    bytes([0x05, 0x01, 0x16, 0x00, 0x80, 0x26, 0xFF, 0x7F, 0x75, 0x10, 0x95, 0x06,
+           0x09, 0x30, 0x09, 0x31, 0x09, 0x33, 0x09, 0x34,  # X Y Rx Ry
+           0x09, 0x32, 0x09, 0x35, 0x81, 0x02,              # Z Rz (triggers)
+           0x06, 0x00, 0xFF, 0x09, 0x02, 0x75, 0x08, 0x95, 0x1C, 0x81, 0x03,  # IMU, touch
+           0x05, 0x01, 0x09, 0x39, 0x15, 0x00, 0x25, 0x07, 0x75, 0x04, 0x95, 0x01,
+           0x81, 0x42,                                      # byte 47: hat switch
+           0x81, 0x03,
+           0x06, 0x00, 0xFF, 0x09, 0x03, 0x75, 0x08, 0x95, 0x10, 0x81, 0x03,
+           0xC0,
+           0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01,        # vendor: SInput commands
+           0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08,
+           0x85, 0x02, 0x09, 0x02, 0x95, 0x3F, 0x81, 0x02,  # report 2: replies
+           0x85, 0x03, 0x09, 0x03, 0x95, 0x2F, 0x91, 0x02,  # report 3: commands
+           0xC0]),
+))
+
+# virtual button -> (byte of the report, mask)
+SINPUT_BUTTONS = {
+    "BTN_EAST": (3, 0x01), "BTN_SOUTH": (3, 0x02), "BTN_NORTH": (3, 0x04), "BTN_WEST": (3, 0x08),
+    "BTN_THUMBL": (4, 0x01), "BTN_THUMBR": (4, 0x02), "BTN_TL": (4, 0x04), "BTN_TR": (4, 0x08),
+    "BTN_START": (5, 0x01), "BTN_SELECT": (5, 0x02), "BTN_MODE": (5, 0x04),
+}
+# hat switch value by (x, y); 8 = centered
+HAT = {(0, -1): 0, (1, -1): 1, (1, 0): 2, (1, 1): 3, (0, 1): 4,
+       (-1, 1): 5, (-1, 0): 6, (-1, -1): 7, (0, 0): 8}
+
+
+def _s16(value):
+    return max(-32768, min(32767, round(value)))
+
+
+def sinput_features():
+    """Reply to the FEATURES command: tells SDL what this controller has."""
+    data = struct.pack("<HBBBBHHH", 1,
+                       0xFC,            # accel, gyro, two sticks, two analog triggers
+                       0,               # no touchpad / RGB
+                       1,               # SDL_GAMEPAD_TYPE_STANDARD
+                       1 << 5,          # ABXY face buttons
+                       int(REPORT_PERIOD_S * 1e6), ACCEL_RANGE_G, GYRO_RANGE_DPS)
+    data += bytes([0xFF, 0x0F, 0x07, 0x00, 0, 0])   # button masks, no touchpads
+    data += bytes([0x02, 0x57, 0x55, 0x43, 0x00, 0x01])   # serial (MAC-like)
+    return (bytes([0x02, 0x02]) + data).ljust(64, b"\0")
+
+
+def sinput_report(state, motion, timestamp_us):
+    """64-byte input report from the virtual state {(type, code): value}."""
+    r = bytearray(64)
+    r[0] = 0x01
+    r[1], r[2] = 0, 0                   # battery unknown (SDL then reports nothing about it)
+    for name, (byte, mask) in SINPUT_BUTTONS.items():
+        if state.get(resolve(name)):
+            r[byte] |= mask
+
+    def axis(name):
+        return state.get(resolve(name), 0)
+
+    hx, hy = axis("ABS_HAT0X"), axis("ABS_HAT0Y")
+    for pressed, mask in ((hy < 0, 0x10), (hy > 0, 0x20), (hx < 0, 0x40), (hx > 0, 0x80)):
+        if pressed:
+            r[3] |= mask
+    triggers = [axis(n) * 257 - 32768 for n in ("ABS_Z", "ABS_RZ")]     # 0..255 -> s16
+    struct.pack_into("<6h", r, 7, *(_s16(v) for v in
+                     (axis("ABS_X"), axis("ABS_Y"), axis("ABS_RX"), axis("ABS_RY"), *triggers)))
+    accel, gyro = motion
+    # SDL decodes SInput as: sdl = (-raw_x, raw_z, -raw_y)
+    for offset, (x, y, z), full in ((23, accel, ACCEL_RANGE_G), (29, gyro, GYRO_RANGE_DPS)):
+        scale = 32768 / full
+        struct.pack_into("<3h", r, offset, _s16(-x * scale), _s16(-z * scale), _s16(y * scale))
+    struct.pack_into("<I", r, 19, timestamp_us & 0xFFFFFFFF)
+    r[47] = HAT[(hx, hy)]
+    return bytes(r)
+
+
+class SInputPad:
+    """Same interface as VirtualPad, backed by a uhid device. Needs a running asyncio loop."""
+
+    def __init__(self, cfg, shortcuts):
+        self.keys = {resolve(n)[1] for n in PROFILE_BUTTONS}
+        self.abs = {resolve(n)[1]: (mn, mx) for n, (mn, mx, _, _) in PROFILE_AXES.items()}
+        self.state = {}
+        self.motion = MOTION_REST
+        self.motion_owner = None     # physical controller whose motion is being forwarded
+        self.opened = False
+        self.timer = None
+        self.loop = asyncio.get_running_loop()
+        self.fd = os.open("/dev/uhid", os.O_RDWR | os.O_NONBLOCK)
+
+        name = cfg["virtual_name"].encode()[:127].decode(errors="ignore").encode()
+        self._send(UHID_CREATE2, struct.pack(
+            "<128s64s64sHHIIII", name, b"winters-unified-controller", b"",
+            len(SINPUT_DESCRIPTOR), e.BUS_USB, SINPUT_VENDOR, SINPUT_PRODUCT, 1, 0)
+            + SINPUT_DESCRIPTOR)
+        self.loop.add_reader(self.fd, self._on_readable)
+        self.engine = ShortcutEngine(shortcuts, self.abs, cfg) if shortcuts else None
+
+    def _send(self, kind, payload=b""):
+        try:
+            os.write(self.fd, struct.pack("<I", kind) + payload)
+        except BlockingIOError:
+            pass
+
+    def _input(self, report):
+        self._send(UHID_INPUT2, struct.pack("<H", len(report)) + report)
+
+    def _send_state(self):
+        self._input(sinput_report(self.state, self.motion, time.monotonic_ns() // 1000))
+
+    def _stream(self):
+        """Motion needs a steady flow of reports while somebody has the device open."""
+        self._send_state()
+        self.timer = self.loop.call_later(REPORT_PERIOD_S, self._stream)
+
+    def _stop_stream(self):
+        if self.timer:
+            self.timer.cancel()
+            self.timer = None
+
+    def _on_readable(self):
+        try:
+            ev = os.read(self.fd, UHID_EVENT_SIZE).ljust(UHID_EVENT_SIZE, b"\0")
+        except BlockingIOError:
+            return
+        kind = struct.unpack_from("<I", ev)[0]
+        if kind == UHID_OPEN and not self.opened:
+            self.opened = True
+            self._stream()
+        elif kind == UHID_CLOSE:
+            self.opened = False
+            self._stop_stream()
+        elif kind == UHID_OUTPUT:
+            data = ev[4:4 + 4096]
+            if data[0] == 0x03 and data[1] == 0x02:     # FEATURES command
+                self._input(sinput_features())
+        elif kind == UHID_GET_REPORT:
+            rid = struct.unpack_from("<I", ev, 4)[0]
+            self._send(UHID_GET_REPORT_REPLY, struct.pack("<IHH", rid, 5, 0))   # EIO
+        elif kind == UHID_SET_REPORT:
+            rid = struct.unpack_from("<I", ev, 4)[0]
+            self._send(UHID_SET_REPORT_REPLY, struct.pack("<IH", rid, 0))
+
+    def write(self, etype, code, value):
+        self.state[(etype, code)] = value
+        if self.engine:
+            self.engine.update(etype, code, value)
+
+    def syn(self):
+        self._send_state()
+        if self.engine:
+            self.engine.evaluate()
+
+    def reset(self):
+        try:
+            self.motion, self.motion_owner = MOTION_REST, None
+            for code in self.keys:
+                self.write(e.EV_KEY, code, 0)
+            for code in self.abs:
+                self.write(e.EV_ABS, code, 0)
+            self.syn()
+        except OSError:
+            pass
+
+    def close(self):
+        self._stop_stream()
+        if self.engine:
+            self.engine.close()
+        self.loop.remove_reader(self.fd)
+        try:
+            self._send(UHID_DESTROY)
+        finally:
+            os.close(self.fd)
+
+
+# ------------------------------------------------------------------ motion
+
+def motion_node(event_path):
+    """evdev node of the motion sensors that belong to the same HID device, or None."""
+    hid = Path("/sys/class/input") / os.path.basename(event_path) / "device" / "device"
+    for node in sorted(hid.glob("input/input*/event*")):
+        try:
+            props = int((node.parent / "properties").read_text().split()[-1], 16)
+        except (OSError, ValueError, IndexError):
+            continue
+        if props & (1 << e.INPUT_PROP_ACCELEROMETER):
+            return f"/dev/input/{node.name}"
+    return None
+
+
+class Motion:
+    """Reads a physical motion sensor device and converts it to g and deg/s in SDL's frame."""
+
+    def __init__(self, dev):
+        self.dev = dev
+        self.nintendo = dev.info.vendor == 0x057E
+        axes = dict(dev.capabilities().get(e.EV_ABS, []))
+        self.res = {c: info.resolution for c, info in axes.items() if info.resolution}
+        self.value = {c: info.value for c, info in axes.items()}
+
+    def _vector(self, codes):
+        x, y, z = (self.value.get(c, 0) / self.res.get(c, 1) for c in codes)
+        # hid-nintendo: x forward, y left, z up. hid-playstation is already in SDL's frame.
+        return (-y, z, -x) if self.nintendo else (x, y, z)
+
+    def sample(self):
+        return (self._vector((e.ABS_X, e.ABS_Y, e.ABS_Z)),
+                self._vector((e.ABS_RX, e.ABS_RY, e.ABS_RZ)))
+
+    async def run(self, virt, owner):
+        try:
+            async for ev in self.dev.async_read_loop():
+                if ev.type == e.EV_ABS:
+                    self.value[ev.code] = ev.value
+                elif ev.type == e.EV_SYN and ev.code == e.SYN_REPORT:
+                    if virt.motion_owner is None:
+                        virt.motion_owner = owner
+                    if virt.motion_owner == owner:
+                        virt.motion = self.sample()
+        except OSError:
+            pass  # controller unplugged
+
+
 # ------------------------------------------------------------------ mapping
 
 class DeviceSpec:
@@ -453,6 +727,8 @@ def supports(dev, spec):
 
 async def run_device(path, spec, cfg, virt, active):
     dev = None
+    imu = None
+    imu_task = None
     hidden = {}
     try:
         dev = InputDevice(path)
@@ -463,14 +739,34 @@ async def run_device(path, spec, cfg, virt, active):
 
         log(f"[+] {dev.name} ({path}) -> {cfg['virtual_name']}")
 
+        nodes = physical_nodes(path)
+        imu_path = motion_node(path) if isinstance(virt, SInputPad) else None
+        if imu_path:
+            try:
+                imu = InputDevice(imu_path)
+                if cfg.get("grab_physical", True):
+                    imu.grab()
+                nodes += physical_nodes(imu_path)
+                imu_task = asyncio.create_task(Motion(imu).run(virt, path))
+                log(f"    motion: {imu.name} ({imu_path})")
+            except OSError as exc:
+                log(f"[!] Motion sensors of {dev.name} not available: {exc}")
+
         if cfg.get("hide_physical", True):
-            hidden = hide_nodes(physical_nodes(path))
+            hidden = hide_nodes(dict.fromkeys(nodes))   # without duplicates
 
         async for ev in dev.async_read_loop():
             if ev.type == e.EV_SYN:
                 if ev.code == e.SYN_REPORT:
                     virt.syn()
             else:
+                # The last controller with a button (or d-pad) press owns the motion. Sticks and
+                # triggers do not count: a drifting stick would steal it.
+                pressed = ev.value and (ev.type == e.EV_KEY or
+                                        (ev.type == e.EV_ABS and ev.code in (e.ABS_HAT0X, e.ABS_HAT0Y)))
+                if pressed and isinstance(virt, SInputPad) and virt.motion_owner != path:
+                    virt.motion_owner = path
+                    virt.motion = MOTION_REST    # stays like this if it has no sensors
                 for t, c, v in mapper.translate(ev):
                     virt.write(t, c, v)
     except OSError:
@@ -480,7 +776,17 @@ async def run_device(path, spec, cfg, virt, active):
     except Exception as exc:
         log(f"[!] Error with {path}: {exc}")
     finally:
+        if imu_task:
+            imu_task.cancel()
         restore_nodes(hidden)
+        if imu is not None:
+            try:
+                imu.ungrab()
+            except OSError:
+                pass
+            imu.close()
+        if getattr(virt, "motion_owner", None) == path:
+            virt.motion, virt.motion_owner = MOTION_REST, None
         if dev is not None:
             try:
                 dev.ungrab()
@@ -511,8 +817,9 @@ def watch_stdin(loop, stop):
 
 
 async def scan_loop(cfg, specs, shortcuts):
-    virt = VirtualPad(cfg, shortcuts)
-    log(f"[*] '{cfg['virtual_name']}' created ({len(shortcuts)} active shortcuts).")
+    kind = cfg.get("virtual_type", "sinput")
+    virt = (VirtualPad if kind == "xbox" else SInputPad)(cfg, shortcuts)
+    log(f"[*] '{cfg['virtual_name']}' created ({kind}, {len(shortcuts)} active shortcuts).")
 
     active = {}      # path -> task of the controller in use
     ignored = set()  # paths already inspected that we are not interested in
@@ -577,7 +884,10 @@ def main():
     try:
         asyncio.run(scan_loop(cfg, specs, shortcuts))
     except PermissionError:
-        log("No permission for /dev/uinput or /dev/input/*. Run with sudo.")
+        log("No permission for /dev/uinput, /dev/uhid or /dev/input/*. Run with sudo.")
+        sys.exit(1)
+    except FileNotFoundError as exc:
+        log(f"[!] {exc} (is the uhid module loaded? sudo modprobe uhid)")
         sys.exit(1)
 
 

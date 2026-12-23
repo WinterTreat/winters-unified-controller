@@ -2,7 +2,7 @@
 
 Merge several game controllers into **one virtual controller**.
 
-Winter's Unified Controller creates a single virtual Xbox 360-style gamepad on Linux and translates the input of your physical controllers into it. Games and Steam only see one stable controller, no matter which physical device you are actually using.
+Winter's Unified Controller creates a single virtual gamepad (SInput, with gyro and accelerometer) on Linux and translates the input of your physical controllers into it. Games and Steam only see one stable controller, no matter which physical device you are actually using.
 
 <!--
   IMAGE: main screenshot (hero).
@@ -26,11 +26,19 @@ Winter's Unified Controller creates a single virtual Xbox 360-style gamepad on L
 -->
 ![Controller editor](docs/images/editor.png)
 
+## Motion support
+
+The virtual controller speaks [SInput](https://docs.handheldlegend.com/s/sinput), so it keeps your custom name and forwards the gyro and accelerometer of the physical controller (if its kernel driver exposes them).
+
+- Native motion and the SInput button mapping need an app that uses **SDL 3.4 or newer**.
+- For apps that don't, set `"virtual_type": "xbox"` in `controllers.json` to get the previous Xbox-style controller (no motion).
+- After updating, run `./install.sh` again (it adds a udev rule and loads `uhid`), then restart the service.
+
 ## Requirements
 
 - Linux with **systemd**
 - **Arch Linux or a derivative** (CachyOS, EndeavourOS, Manjaro...) for the automatic installer. On other distributions you can build it manually, see [Other distributions](#other-distributions).
-- Kernel `uinput` module (the service loads it for you)
+- Kernel `uinput` and `uhid` modules (the service loads them for you)
 
 Dependencies (installed automatically by `install.sh` with `pacman`):
 

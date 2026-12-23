@@ -309,7 +309,14 @@ void ControllerMonitor::openSource(const QString &devPath, const DeviceInfoRef &
                 if (deflection(info, now) >= m_store->analogThreshold() * 0.5) s->rawReturning.insert(code);
             }
         }
-    } else if (!ref.isVirtual) {
+    } else if (ref.isVirtual) {
+        // The trigger range depends on the script's "virtual_type" (0..255 xbox, signed 16-bit sinput).
+        for (int code : {ABS_Z, ABS_RZ}) {
+            input_absinfo info{};
+            if (ioctl(fd, EVIOCGABS(code), &info) == 0 && info.maximum != info.minimum)
+                s->srcAbs.insert(code, info);
+        }
+    } else {
         // Axis ranges of the physical device; mapped codes it does not have are simply never sent.
         for (auto it = ref.table.cbegin(); it != ref.table.cend(); ++it) {
             if (!isAbs(it.key())) continue;
@@ -437,7 +444,15 @@ void ControllerMonitor::onReadable(Source *s)
             }
             if (s->ref.isVirtual) {   // already virtual codes
                 if (e.type == EV_KEY) { if (e.value) s->vkeys.insert(e.code); else s->vkeys.remove(e.code); }
-                else s->vaxes[e.code] = e.value;
+                else {
+                    int value = e.value;
+                    const auto own = s->srcAbs.constFind(e.code);   // triggers only: rescale to the profile's range
+                    if (own != s->srcAbs.cend()) {
+                        const Range r = virtualRanges().value(e.code);
+                        value = qRound(r.min + double(value - own->minimum) / double(own->maximum - own->minimum) * (r.max - r.min));
+                    }
+                    s->vaxes[e.code] = value;
+                }
                 continue;
             }
 

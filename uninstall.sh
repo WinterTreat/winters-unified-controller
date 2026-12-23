@@ -54,6 +54,8 @@ info "Removing system files"
 sudo rm -f  "$UNIT_DIR/$UNIT_NAME"
 sudo rm -rf "$UNIT_DIR/$UNIT_NAME.d"
 sudo systemctl daemon-reload
+sudo rm -f  "/etc/udev/rules.d/60-$APP.rules"
+sudo udevadm control --reload-rules 2>/dev/null || true
 sudo systemctl reset-failed "$UNIT_NAME" 2>/dev/null || true
 sudo rm -f  "$PREFIX/bin/$GUI_BIN"
 sudo rm -rf "$PREFIX/lib/$APP"
