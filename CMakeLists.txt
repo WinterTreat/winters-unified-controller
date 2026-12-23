@@ -31,7 +31,7 @@ qt_add_executable(winters-unified-controller-gui
   src/ConfigStore.cpp  src/ConfigStore.h
   src/Theme.cpp        src/Theme.h
   src/ThemedComboBox.cpp src/ThemedComboBox.h
-  src/Zoom.cpp         src/Zoom.h
+  src/Ui.cpp           src/Ui.h
   src/InputProbe.cpp   src/InputProbe.h
   src/ServiceController.cpp src/ServiceController.h
   src/LogWindow.cpp    src/LogWindow.h

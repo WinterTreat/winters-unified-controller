@@ -388,11 +388,6 @@ Presiona el botón + para mapear tu primer mando.</translation>
         <translation>Reiniciar servicio (cambios pendientes)</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="0"/>
-        <source>Zoom. Ctrl + and Ctrl − (or Ctrl + mouse wheel) change it, Ctrl 0 restores 100 %.</source>
-        <translation>Zoom. Ctrl + y Ctrl − (o Ctrl + rueda del ratón) lo cambian, Ctrl 0 restaura el 100 %.</translation>
-    </message>
-    <message>
         <location filename="../src/MainWindow.cpp" line="557"/>
         <source>Delete controller</source>
         <translation>Eliminar mando</translation>
@@ -424,12 +419,24 @@ Presiona el botón + para mapear tu primer mando.</translation>
 <context>
     <name>OptionsPage</name>
     <message>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Claro</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Oscuro</translation>
+    </message>
+    <message>
         <source>Pause for applications</source>
         <translation>Pausar por aplicaciones</translation>
     </message>
     <message>
-        <source>The service pauses while any of these is open. Separate names with commas.</source>
-        <translation>El servicio se pausa mientras alguna esté abierta. Separa los nombres con comas.</translation>
+        <source>Pauses while any is open. Separate with commas.</source>
+        <translation>Se pausa si alguna está abierta. Sepáralas con comas.</translation>
     </message>
     <message>
         <location filename="../src/OptionsPage.cpp" line="70"/>

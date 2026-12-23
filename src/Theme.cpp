@@ -1,6 +1,6 @@
 #include "Theme.h"
 #include "AppSettings.h"
-#include "Zoom.h"
+#include "Ui.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -179,24 +179,44 @@ void Theme::setOpacity(int percent)
 
 void Theme::reset()
 {
-    m_color = QColor(kDefaultColor);
+    m_color = QColor(defaultColor());
     m_opacity = 100;
     save();
     emit changed();
 }
 
-bool Theme::isLight() const
+static bool isLightColor(const QColor &c)
 {
-    const double l = 0.2126 * m_color.redF() + 0.7152 * m_color.greenF() + 0.0722 * m_color.blueF();
-    return l > 0.55;
+    return 0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF() > 0.55;
+}
+
+bool Theme::isLight() const { return isLightColor(m_color); }
+
+QString Theme::defaultColor() const
+{
+    return QString::fromLatin1(isLight() ? kDefaultLightColor : kDefaultColor);
+}
+
+// The theme is not stored on its own: it follows from the background color, so it can never disagree with a color
+// picked by hand. What is stored is the color each theme had when it was last left.
+void Theme::setLight(bool light)
+{
+    if (light == isLight()) return;
+    m_settings->setValue(isLight() ? "background/light_color" : "background/dark_color", m_color.name());
+    const QString fallback = QString::fromLatin1(light ? kDefaultLightColor : kDefaultColor);
+    QColor c(m_settings->value(light ? "background/light_color" : "background/dark_color", fallback).toString());
+    if (!c.isValid() || isLightColor(c) != light) c = QColor(fallback);   // settings.json edited by hand
+    m_color = c;
+    save();
+    emit changed();
 }
 
 Theme::SliderMetrics Theme::sliderMetrics()
 {
-    return {2 * qMax(1, qRound(3 * Zoom::factor())), 2 * qMax(2, qRound(8 * Zoom::factor()))};
+    return {2 * qMax(1, qRound(3 * Ui::kScale)), 2 * qMax(2, qRound(8 * Ui::kScale))};
 }
 
-int Theme::scrollBarWidth() { return 2 * qMax(1, qRound(3 * Zoom::factor())); }
+int Theme::scrollBarWidth() { return 2 * qMax(1, qRound(3 * Ui::kScale)); }
 
 static QString rgba(const QColor &c, int a)
 {
@@ -246,7 +266,7 @@ QWidget#Root { background: transparent; }
 #Root QLabel#groupTitle { font-size: 12px; font-weight: 600; color: @DIM@; }
 #Root QLabel#cardName { font-size: 15px; font-weight: 600; }
 #Root QLabel#cardName[off="true"] { color: @DIM@; }
-#Root QLabel[error="true"] { color: #ff6b6b; }
+#Root QLabel[error="true"] { color: @ERR@; }
 #Root QLabel#banner { background: rgba(224,70,70,60); border: 1px solid #e04646; border-radius: 4px; padding: 8px 12px; }
 
 #Root QFrame#card, #Root QFrame#panel {
@@ -303,7 +323,7 @@ QWidget#Root { background: transparent; }
 #Root QCheckBox::indicator { width: 16px; height: 16px; border-radius: 3px; border: 1px solid @BORDER@; background: @FIELD@; }
 #Root QCheckBox::indicator:checked { background: @ACC@; border-color: @ACC@; }
 
-/* Slider: its sizes are not plain "<n>px" (they are filled in after the zoom, see sliderMetrics) so that the handle is
+/* Slider: its sizes are not plain "<n>px" (they are filled in after scaling, see sliderMetrics) so that the handle is
    always a perfect circle: even diameter, radius exactly half of it, border that does not scale. */
 #Root QSlider::groove:horizontal { height: @SLG@px; border-radius: @SLGR@px; background: @HOVER@; }
 #Root QSlider::sub-page:horizontal { background: @ACC@; border-radius: @SLGR@px; }
@@ -316,7 +336,7 @@ QWidget#Root { background: transparent; }
 #Root QScrollBar::add-page:vertical, #Root QScrollBar::sub-page:vertical { background: none; }
 )");
 
-    css = Zoom::scaleCss(css);   // every "<n>px" follows the interface zoom (before any path is inserted)
+    css = Ui::scaleCss(css);   // every "<n>px" is scaled (before any path is inserted)
     {
         const SliderMetrics sm = Theme::sliderMetrics();
         css.replace("@SBW@", QString::number(Theme::scrollBarWidth()));
@@ -330,6 +350,7 @@ QWidget#Root { background: transparent; }
 
     css.replace("@ARROW@", arrowImage(fg));
     css.replace("@FG@", fg.name());
+    css.replace("@ERR@", QString::fromLatin1(isLight() ? "#b3261e" : "#ff6b6b"));
     css.replace("@DIM@", rgba(fg, 150));
     css.replace("@CARDH@", rgba(fg, 27));   // card under the mouse: a slightly lighter grey
     css.replace("@CARD@", rgba(fg, 14));

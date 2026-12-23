@@ -29,6 +29,24 @@ private:
     QColor m_color;
 };
 
+// The controller icon as a button (Settings): under the pointer, or with the keyboard focus, the icon dims and a
+// pencil appears on top of it.
+class GamepadPicker : public QAbstractButton {
+    Q_OBJECT
+public:
+    explicit GamepadPicker(QWidget *parent = nullptr);
+    void setColor(const QColor &c) { m_color = c; update(); }
+    void setOverlayColor(const QColor &c) { m_overlay = c; update(); }   // the pencil and the hover background
+    void setSource(const QString &svgPath);   // reloads; falls back to the built-in icon if it cannot be read
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+
+private:
+    QSvgRenderer m_renderer, m_pencil;
+    QColor m_color, m_overlay;
+};
+
 // Botón que solo muestra un SVG de resources/ (sin texto), con fondo opcional.
 class SvgButton : public QAbstractButton {
     Q_OBJECT

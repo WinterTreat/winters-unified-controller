@@ -6,7 +6,7 @@ class ConfigStore;
 class I18n;
 class SvgButton;
 class Theme;
-class GamepadIcon;
+class GamepadPicker;
 class QComboBox;
 class QHBoxLayout;
 class QLabel;
@@ -36,6 +36,7 @@ private:
     void applyPauseApps(const QString &text);
     void chooseSvg();
     void languageChosen();
+    void themeChosen();
 
     ConfigStore *m_store;
     Theme *m_theme;
@@ -50,8 +51,9 @@ private:
     QLabel *m_pct;
     QPushButton *m_gpSwatch;
     SvgButton *m_gpReset;
-    GamepadIcon *m_gpPreview;
+    GamepadPicker *m_gpPreview;
     SvgButton *m_svgRemove;
     QComboBox *m_language;
+    QComboBox *m_mode;   // light / dark
     QList<QLabel *> m_rowLabels;   // left column of the rows: they all get the width of the longest
 };

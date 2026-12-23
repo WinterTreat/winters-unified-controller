@@ -3,14 +3,14 @@
 #include <QEnterEvent>
 #include <QPropertyAnimation>
 
-#include "Zoom.h"
+#include "Ui.h"
 
 class ToggleSwitch : public QAbstractButton {
     Q_OBJECT
     Q_PROPERTY(qreal offset READ offset WRITE setOffset)
 public:
     explicit ToggleSwitch(QWidget *parent = nullptr);
-    QSize sizeHint() const override { return {Zoom::px(42), Zoom::px(24)}; }
+    QSize sizeHint() const override { return {Ui::px(42), Ui::px(24)}; }
     qreal offset() const { return m_offset; }
     void setOffset(qreal v) { m_offset = v; update(); }
 
@@ -29,8 +29,8 @@ private:
 class ToggleBox : public QAbstractButton {
     Q_OBJECT
 public:
-    static int boxSize() { return Zoom::px(38); }
-    static int boxInset() { return Zoom::px(8); }   // how much smaller the green square is than the box, per side
+    static int boxSize() { return Ui::px(38); }
+    static int boxInset() { return Ui::px(8); }   // how much smaller the green square is than the box, per side
     explicit ToggleBox(QWidget *parent = nullptr);
     QSize sizeHint() const override { return {boxSize(), boxSize()}; }
 

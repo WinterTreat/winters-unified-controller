@@ -1,7 +1,7 @@
 #include "CaptureField.h"
 #include "ControllerMonitor.h"
 #include "KeyboardInhibitor.h"
-#include "Zoom.h"
+#include "Ui.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -175,7 +175,7 @@ void CaptureField::refresh()
 // The style sheet gives the button 10 px of padding and a 1 px border on each side (Theme.cpp, #capture).
 void CaptureField::showElided()
 {
-    const int room = qMax(0, width() - 2 * Zoom::px(10) - 2);
+    const int room = qMax(0, width() - 2 * Ui::px(10) - 2);
     const QString t = width() > 0 ? fontMetrics().elidedText(m_shown, Qt::ElideRight, room) : m_shown;
     if (t != text()) setText(t);
 }
@@ -189,7 +189,7 @@ void CaptureField::resizeEvent(QResizeEvent *e)
 void CaptureField::changeEvent(QEvent *e)
 {
     QPushButton::changeEvent(e);
-    // The font comes from the style sheet, so it can change after construction (polish, theme, zoom).
+    // The font comes from the style sheet, so it can change after construction (polish, theme).
     if (e->type() == QEvent::FontChange || e->type() == QEvent::StyleChange) showElided();
 }
 

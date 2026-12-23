@@ -6,13 +6,14 @@
 #include "ScrollBar.h"
 #include "Theme.h"
 #include "ThemedComboBox.h"
-#include "Zoom.h"
+#include "Ui.h"
 
 #include <QColorDialog>
 #include <QComboBox>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -26,8 +27,8 @@
 #include <QVBoxLayout>
 
 static constexpr const char *kDefaultVirtualName = "Winter's Unified Controller";
-static int btnSize() { return Zoom::px(38); }
-static int swatchSize() { return Zoom::px(34); }
+static int btnSize() { return Ui::px(38); }
+static int swatchSize() { return Ui::px(34); }
 
 // The color square itself opens the color dialog.
 static QPushButton *makeSwatch(const QString &tip)
@@ -42,7 +43,7 @@ static QPushButton *makeSwatch(const QString &tip)
 
 static QString swatchCss(const QColor &color)
 {
-    return Zoom::scaleCss(QStringLiteral(
+    return Ui::scaleCss(QStringLiteral(
         "QPushButton { background:%1; border:1px solid rgba(128,128,128,160); border-radius:4px; padding:0; }"
         "QPushButton:hover, QPushButton:focus { border:2px solid rgba(128,128,128,230); }").arg(color.name()));
 }
@@ -51,7 +52,7 @@ static SvgButton *makeResetButton(const QString &tip)
 {
     auto *b = new SvgButton("restart.svg");
     b->setFixedSize(swatchSize(), swatchSize());
-    b->setIconSize(Zoom::px(20));
+    b->setIconSize(Ui::px(20));
     b->setToolTip(tip);
     b->setAccessibleName(tip);
     return b;
@@ -61,29 +62,29 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     : QWidget(parent), m_store(store), m_theme(theme), m_i18n(i18n)
 {
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(Zoom::px(28), Zoom::px(24), Zoom::px(28), Zoom::px(20));
-    v->setSpacing(Zoom::px(16));
+    v->setContentsMargins(Ui::px(28), Ui::px(24), Ui::px(28), Ui::px(20));
+    v->setSpacing(Ui::px(16));
 
     // Header: back (icon only) · title · [restart] [start/stop] [logs]
     auto *head = new QHBoxLayout;
-    head->setSpacing(Zoom::px(10));
+    head->setSpacing(Ui::px(10));
     m_back = new SvgButton("back.svg");
     m_back->setFixedSize(btnSize(), btnSize());
-    m_back->setIconSize(Zoom::px(22));
+    m_back->setIconSize(Ui::px(22));
     m_back->setTrimToContent(true);
-    m_back->setIconOffset(QPointF(-Zoom::px(1), 0));   // the chevron looks better 2 px further left
+    m_back->setIconOffset(QPointF(-Ui::px(1), 0));   // the chevron looks better 2 px further left
     m_back->setToolTip(tr("Back"));
     auto *title = new QLabel(tr("Settings"));
     title->setObjectName("title");
     head->addWidget(m_back, 0, Qt::AlignVCenter);
-    head->addSpacing(Zoom::px(2));
+    head->addSpacing(Ui::px(2));
     head->addWidget(title, 1, Qt::AlignVCenter);
     m_headerButtons = new QHBoxLayout;
-    m_headerButtons->setSpacing(Zoom::px(10));
+    m_headerButtons->setSpacing(Ui::px(10));
     head->addLayout(m_headerButtons);
     v->addLayout(head);
 
-    // The panels live in a scroll area: with four of them the page is taller than the minimum window.
+    // The panels live in a scroll area: together they can be taller than the window.
     auto *scroll = new QScrollArea;
     scroll->setVerticalScrollBar(new ScrollBar(Qt::Vertical, scroll));
     scroll->setWidgetResizable(true);
@@ -93,13 +94,13 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     scroll->viewport()->setAutoFillBackground(false);
     auto *body = new QVBoxLayout(host);
     body->setContentsMargins(0, 0, 0, 0);
-    body->setSpacing(Zoom::px(16));
+    body->setSpacing(Ui::px(16));
     scroll->setWidget(host);
     host->setAutoFillBackground(false);   // after setWidget(), which turns it on
     v->addWidget(scroll, 1);
     // Standard air (12 px) between the panels and the scroll bar, only while the bar is there.
     connect(scroll->verticalScrollBar(), &QScrollBar::rangeChanged, this, [body](int, int max) {
-        const int right = max > 0 ? Zoom::px(12) : 0;
+        const int right = max > 0 ? Ui::px(12) : 0;
         if (body->contentsMargins().right() != right) body->setContentsMargins(0, 0, right, 0);
     });
 
@@ -107,17 +108,17 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     auto *namePanel = new QFrame;
     namePanel->setObjectName("panel");
     auto *nv = new QVBoxLayout(namePanel);
-    nv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
-    nv->setSpacing(Zoom::px(12));
+    nv->setContentsMargins(Ui::px(18), Ui::px(16), Ui::px(18), Ui::px(16));
+    nv->setSpacing(Ui::px(12));
 
     auto *nh2 = new QLabel(tr("Virtual controller"));
     nh2->setObjectName("h2");
     nv->addWidget(nh2);
 
     auto *nameRow = new QHBoxLayout;
-    nameRow->setSpacing(Zoom::px(10));
+    nameRow->setSpacing(Ui::px(10));
     auto *lblName = new QLabel(tr("Name"));
-    lblName->setMinimumWidth(Zoom::px(70));
+    lblName->setMinimumWidth(Ui::px(70));
     m_rowLabels.push_back(lblName);
     m_name = new QLineEdit;
     m_name->setMaxLength(64);   // uinput names are limited to 79 bytes and the shortcuts keyboard adds " Keyboard"
@@ -128,65 +129,78 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
 
     body->addWidget(namePanel);
 
-    // ---- Pause while these applications are running
-    auto *appsPanel = new QFrame;
-    appsPanel->setObjectName("panel");
-    auto *apv = new QVBoxLayout(appsPanel);
-    apv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
-    apv->setSpacing(Zoom::px(12));
-    auto *aph = new QLabel(tr("Pause for applications"));
-    aph->setObjectName("h2");
-    apv->addWidget(aph);
-    auto *apHelp = new QLabel(tr("The service pauses while any of these is open. Separate names with commas."));
-    apHelp->setProperty("dim", true);
-    apHelp->setWordWrap(true);
-    apv->addWidget(apHelp);
-    m_pauseApps = new QLineEdit;
-    m_pauseApps->setPlaceholderText("retroarch, eldenring.exe");
-    apv->addWidget(m_pauseApps);
-    body->addWidget(appsPanel);
+    // ---- Language · Theme (always side by side, also at the smallest window)
+    auto *generalRow = new QHBoxLayout;
+    generalRow->setSpacing(Ui::px(16));
+    body->addLayout(generalRow);
 
     // ---- Language
     auto *langPanel = new QFrame;
     langPanel->setObjectName("panel");
     auto *lgv = new QVBoxLayout(langPanel);
-    lgv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
-    lgv->setSpacing(Zoom::px(12));
+    lgv->setContentsMargins(Ui::px(18), Ui::px(16), Ui::px(18), Ui::px(16));
+    lgv->setSpacing(Ui::px(12));
     auto *lgh = new QLabel(tr("Language"));
     lgh->setObjectName("h2");
+    lgv->addStretch(1);   // with the one at the end: content centered vertically
     lgv->addWidget(lgh);
     auto *lgRow = new QHBoxLayout;
-    lgRow->setSpacing(Zoom::px(10));
+    lgRow->setSpacing(Ui::px(10));
     auto *language = new ThemedComboBox;
     language->setWheelEnabled(false);
+    language->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    language->setMinimumContentsLength(8);
     m_language = language;
     m_language->addItem(tr("System default"), I18n::kSystem);
     for (const I18n::Language &l : m_i18n->languages()) m_language->addItem(l.name, l.code);
     m_language->setCurrentIndex(qMax(0, m_language->findData(m_i18n->choice())));
     lgRow->addWidget(m_language, 1);
     lgv->addLayout(lgRow);
+    lgv->addStretch(1);
+    generalRow->addWidget(langPanel, 1);
 
-    body->addWidget(langPanel);
+    // ---- Theme (light / dark)
+    auto *modePanel = new QFrame;
+    modePanel->setObjectName("panel");
+    auto *mdv = new QVBoxLayout(modePanel);
+    mdv->setContentsMargins(Ui::px(18), Ui::px(16), Ui::px(18), Ui::px(16));
+    mdv->setSpacing(Ui::px(12));
+    auto *mdh = new QLabel(tr("Theme"));
+    mdh->setObjectName("h2");
+    mdv->addStretch(1);   // with the one at the end: content centered vertically
+    mdv->addWidget(mdh);
+    auto *mode = new ThemedComboBox;
+    mode->setWheelEnabled(false);
+    mode->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    mode->setMinimumContentsLength(8);
+    m_mode = mode;
+    m_mode->addItem(tr("Light"));   // index 0 = light (see refresh and themeChosen)
+    m_mode->addItem(tr("Dark"));
+    m_mode->setAccessibleName(tr("Theme"));
+    mdv->addWidget(m_mode);
+    mdv->addStretch(1);
+    generalRow->addWidget(modePanel, 1);
 
     // ---- Application background
     auto *panel = new QFrame;
     panel->setObjectName("panel");
     auto *pv = new QVBoxLayout(panel);
-    pv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
-    pv->setSpacing(Zoom::px(14));
+    pv->setContentsMargins(Ui::px(18), Ui::px(16), Ui::px(18), Ui::px(16));
+    pv->setSpacing(Ui::px(14));
 
     auto *h2 = new QLabel(tr("Application background"));
     h2->setObjectName("h2");
+    pv->addStretch(1);   // with the one at the end: content centered vertically
     pv->addWidget(h2);
 
     // Color
     auto *colorRow = new QHBoxLayout;
-    colorRow->setSpacing(Zoom::px(10));
+    colorRow->setSpacing(Ui::px(10));
     auto *lblColor = new QLabel(tr("Color"));
-    lblColor->setMinimumWidth(Zoom::px(70));
+    lblColor->setMinimumWidth(Ui::px(70));
     m_rowLabels.push_back(lblColor);
     m_swatch = makeSwatch(tr("Pick color…"));
-    m_reset = makeResetButton(tr("Restore default color and opacity (%1, 100 %)").arg(Theme::kDefaultColor));
+    m_reset = makeResetButton(QString());   // its tooltip depends on the theme: see refresh()
     colorRow->addWidget(lblColor);
     colorRow->addWidget(m_swatch);
     colorRow->addWidget(m_reset);
@@ -195,39 +209,44 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
 
     // Opacidad
     auto *opRow = new QHBoxLayout;
-    opRow->setSpacing(Zoom::px(10));
+    opRow->setSpacing(Ui::px(10));
     auto *lblOp = new QLabel(tr("Opacity"));
-    lblOp->setMinimumWidth(Zoom::px(70));
+    lblOp->setMinimumWidth(Ui::px(70));
     m_rowLabels.push_back(lblOp);
     m_slider = new QSlider(Qt::Horizontal);
     m_slider->setRange(Theme::kMinOpacity, 100);
     // The widget must be taller than the handle, or the style clips it (and the circle turns into an oval).
-    m_slider->setFixedHeight(Theme::sliderMetrics().handle + Zoom::px(4));
+    m_slider->setFixedHeight(Theme::sliderMetrics().handle + Ui::px(4));
     m_pct = new QLabel;
-    m_pct->setMinimumWidth(Zoom::px(44));
+    m_pct->setMinimumWidth(Ui::px(44));
     m_pct->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     opRow->addWidget(lblOp);
     opRow->addWidget(m_slider, 1);
     opRow->addWidget(m_pct);
     pv->addLayout(opRow);
-
-
+    pv->addStretch(1);
     body->addWidget(panel);
+
+    // ---- Accent color · Controller icon (always side by side)
+    auto *lookRow = new QHBoxLayout;
+    lookRow->setSpacing(Ui::px(16));
+    body->addLayout(lookRow);
 
     // ---- Accent color
     auto *gcPanel = new QFrame;
     gcPanel->setObjectName("panel");
     auto *gcv = new QVBoxLayout(gcPanel);
-    gcv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
-    gcv->setSpacing(Zoom::px(14));
+    gcv->setContentsMargins(Ui::px(18), Ui::px(16), Ui::px(18), Ui::px(16));
+    gcv->setSpacing(Ui::px(14));
     auto *gch = new QLabel(tr("Accent color"));
     gch->setObjectName("h2");
+    gcv->addStretch(1);   // with the one at the end: content centered vertically
     gcv->addWidget(gch);
 
     auto *gcRow = new QHBoxLayout;
-    gcRow->setSpacing(Zoom::px(10));
+    gcRow->setSpacing(Ui::px(10));
     auto *lblGc = new QLabel(tr("Color"));
-    lblGc->setMinimumWidth(Zoom::px(70));
+    lblGc->setMinimumWidth(Ui::px(70));
     m_rowLabels.push_back(lblGc);
     m_gpSwatch = makeSwatch(tr("Pick color…"));
     m_gpReset = makeResetButton(tr("Restore default accent color (%1)").arg(QString::fromLatin1(Theme::kDefaultAccent)));
@@ -236,45 +255,63 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     gcRow->addWidget(m_gpReset);
     gcRow->addStretch(1);
     gcv->addLayout(gcRow);
-
-    body->addWidget(gcPanel);
+    gcv->addStretch(1);
+    lookRow->addWidget(gcPanel, 1);
 
     // ---- Controller icon (SVG)
     auto *svgPanel = new QFrame;
     svgPanel->setObjectName("panel");
     auto *sv = new QVBoxLayout(svgPanel);
-    sv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
-    sv->setSpacing(Zoom::px(14));
+    // The title sits higher than in the other panels and there is little air around the icon, to give it a big preview.
+    sv->setContentsMargins(Ui::px(18), Ui::px(8), Ui::px(18), Ui::px(6));
     auto *sh = new QLabel(tr("Controller icon"));
     sh->setObjectName("h2");
-    sv->addWidget(sh);
 
-    auto *svgRow = new QHBoxLayout;
-    svgRow->setSpacing(Zoom::px(14));
-    m_gpPreview = new GamepadIcon;
-    m_gpPreview->setFixedSize(Zoom::px(105), Zoom::px(63));
-    auto *svgChoose = new QPushButton(tr("Choose icon…"));
+    // The icon (click it to choose another) is centered under the title; the button that restores the default one
+    // is next to it. Title and icon share a grid column, so this holds whatever the length of the translated title.
+    auto *grid = new QGridLayout;
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setHorizontalSpacing(Ui::px(10));
+    grid->setVerticalSpacing(Ui::px(2));
+    m_gpPreview = new GamepadPicker;
+    // The hover background is as wide as the title: the button has no alignment flag, so it fills the column.
+    m_gpPreview->setFixedHeight(Ui::px(72));
+    m_gpPreview->setMinimumWidth(Ui::px(72));   // for very short translations
+    m_gpPreview->setToolTip(tr("Choose icon…"));
+    m_gpPreview->setAccessibleName(tr("Choose icon…"));
     m_svgRemove = makeResetButton(tr("Restore default icon"));
-    auto *svgBtns = new QHBoxLayout;
-    svgBtns->setSpacing(Zoom::px(10));
-    svgBtns->addWidget(svgChoose);
-    svgBtns->addWidget(m_svgRemove);
-    svgBtns->addStretch(1);
-    auto *svgInfo = new QVBoxLayout;
-    svgInfo->setSpacing(Zoom::px(8));
-    svgInfo->addLayout(svgBtns);
-    svgRow->addWidget(m_gpPreview, 0, Qt::AlignVCenter);
-    svgRow->addLayout(svgInfo, 1);
-    sv->addLayout(svgRow);
+    grid->addWidget(sh, 0, 0, Qt::AlignHCenter);
+    grid->addWidget(m_gpPreview, 1, 0);
+    grid->addWidget(m_svgRemove, 1, 1, Qt::AlignVCenter);
+    grid->setColumnStretch(2, 1);   // everything stays against the left edge
+    sv->addLayout(grid);
+    sv->addStretch(1);
+    lookRow->addWidget(svgPanel, 1);
 
-    body->addWidget(svgPanel);
+    // ---- Pause while these applications are running
+    auto *appsPanel = new QFrame;
+    appsPanel->setObjectName("panel");
+    auto *apv = new QVBoxLayout(appsPanel);
+    apv->setContentsMargins(Ui::px(18), Ui::px(16), Ui::px(18), Ui::px(16));
+    apv->setSpacing(Ui::px(12));
+    auto *aph = new QLabel(tr("Pause for applications"));
+    aph->setObjectName("h2");
+    apv->addWidget(aph);
+    auto *apHelp = new QLabel(tr("Pauses while any is open. Separate with commas."));
+    apHelp->setProperty("dim", true);
+    apHelp->setWordWrap(true);
+    apv->addWidget(apHelp);
+    m_pauseApps = new QLineEdit;
+    m_pauseApps->setPlaceholderText("retroarch, eldenring.exe");
+    apv->addWidget(m_pauseApps);
+    body->addWidget(appsPanel);
 
     // ---- About
     auto *aboutPanel = new QFrame;
     aboutPanel->setObjectName("panel");
     auto *abv = new QHBoxLayout(aboutPanel);
-    abv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
-    abv->setSpacing(Zoom::px(10));
+    abv->setContentsMargins(Ui::px(18), Ui::px(16), Ui::px(18), Ui::px(16));
+    abv->setSpacing(Ui::px(10));
     auto *abh = new QLabel(tr("About"));
     abh->setObjectName("h2");
     auto *abBtn = new QPushButton(tr("About Winter's Unified Controller…"));
@@ -299,10 +336,11 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
         if (c.isValid()) m_theme->setAccent(c);
     });
     connect(m_gpReset, &QAbstractButton::clicked, m_theme, &Theme::resetAccent);
-    connect(svgChoose, &QPushButton::clicked, this, &OptionsPage::chooseSvg);
+    connect(m_gpPreview, &QAbstractButton::clicked, this, &OptionsPage::chooseSvg);
     connect(m_svgRemove, &QAbstractButton::clicked, m_theme, &Theme::clearCustomGamepadSvg);
     connect(m_theme, &Theme::gamepadChanged, this, &OptionsPage::refreshGamepad);
     connect(m_language, &QComboBox::activated, this, &OptionsPage::languageChosen);
+    connect(m_mode, &QComboBox::activated, this, &OptionsPage::themeChosen);
     connect(abBtn, &QPushButton::clicked, this, [this] { AboutDialog(m_theme, window()).exec(); });
 
     connect(m_pauseApps, &QLineEdit::textEdited, this, &OptionsPage::applyPauseApps);
@@ -320,7 +358,7 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
 void OptionsPage::showEvent(QShowEvent *ev)
 {
     QWidget::showEvent(ev);
-    int w = Zoom::px(70);
+    int w = Ui::px(70);
     for (QLabel *l : std::as_const(m_rowLabels)) {
         l->ensurePolished();   // the font comes from the style sheet
         w = qMax(w, l->fontMetrics().horizontalAdvance(l->text()) + 2 * l->margin() + 2);
@@ -364,6 +402,13 @@ void OptionsPage::refresh()
     m_back->setNeutral(m_theme->foreground());
     for (SvgButton *b : {m_reset, m_gpReset, m_svgRemove}) b->setNeutral(m_theme->foreground());
 
+    const QString resetTip = tr("Restore default color and opacity (%1, 100 %)").arg(m_theme->defaultColor());
+    m_reset->setToolTip(resetTip);
+    m_reset->setAccessibleName(resetTip);
+    {
+        QSignalBlocker block(m_mode);
+        m_mode->setCurrentIndex(m_theme->isLight() ? 0 : 1);
+    }
     m_swatch->setStyleSheet(swatchCss(m_theme->color()));
     QSignalBlocker b(m_slider);
     m_slider->setValue(m_theme->opacity());
@@ -372,6 +417,7 @@ void OptionsPage::refresh()
     const QColor acc = Theme::accent();
     m_gpSwatch->setStyleSheet(swatchCss(acc));
     m_gpPreview->setColor(m_theme->accentText());
+    m_gpPreview->setOverlayColor(m_theme->foreground());
 }
 
 void OptionsPage::chooseSvg()
@@ -396,4 +442,9 @@ void OptionsPage::refreshGamepad()
 void OptionsPage::languageChosen()
 {
     m_i18n->setChoice(m_language->currentData().toString());
+}
+
+void OptionsPage::themeChosen()
+{
+    m_theme->setLight(m_mode->currentIndex() == 0);
 }

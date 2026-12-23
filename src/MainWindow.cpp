@@ -11,7 +11,7 @@
 #include "ServiceController.h"
 #include "ShortcutsPage.h"
 #include "Theme.h"
-#include "Zoom.h"
+#include "Ui.h"
 
 #include <QApplication>
 #include <QCloseEvent>
@@ -29,25 +29,23 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSet>
-#include <QShortcut>
 #include <QStackedWidget>
 #include <QTimer>
 #include <QVBoxLayout>
-#include <QWheelEvent>
 
-// Sizes at the current interface zoom (see Zoom.h); the screens are built again when it changes.
-static int gap() { return Zoom::px(16); }
-static int sideMargin() { return Zoom::px(28); }
+// Sizes of the interface (see Ui.h).
+static int gap() { return Ui::px(16); }
+static int sideMargin() { return Ui::px(28); }
 static int bottomMargin() { return sideMargin(); }   // the + button is the same distance from the bottom edge as from the right one
-static int fabSize() { return Zoom::px(56); }        // botón + (agregar control)
-static int btnSize() { return Zoom::px(38); }        // botones de la cabecera
+static int fabSize() { return Ui::px(56); }        // botón + (agregar control)
+static int btnSize() { return Ui::px(38); }        // botones de la cabecera
 
 MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QString &loadError, QWidget *parent)
     : QWidget(parent), m_store(store), m_theme(theme), m_i18n(i18n), m_loadError(loadError)
 {
     setWindowTitle("Winter's Unified Controller");
     setAttribute(Qt::WA_TranslucentBackground);
-    resize(Zoom::px(940), Zoom::px(740));
+    resize(Ui::px(940), Ui::px(740));
 
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -69,7 +67,6 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QStri
         QMessageBox::critical(this, tr("Save error"), msg);
     });
     connect(m_theme, &Theme::changed, this, &MainWindow::applyTheme);
-    setupZoom();
 
     // Servicio: los logs (journalctl) alimentan la ventana de logs y deciden qué mandos se pintan en verde.
     connect(m_service, &ServiceController::logLine, m_logs, &LogWindow::appendLine);
@@ -97,38 +94,7 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QStri
 
 MainWindow::~MainWindow()
 {
-    qApp->removeEventFilter(this);
     delete m_logs;
-}
-
-// Ctrl + / Ctrl - / Ctrl 0 and Ctrl + mouse wheel (see eventFilter). The screens are built again at the new zoom.
-void MainWindow::setupZoom()
-{
-    auto add = [this](QList<QKeySequence> keys, const QList<QKeySequence> &extra, auto action) {
-        for (const QKeySequence &k : extra)
-            if (!keys.contains(k)) keys.push_back(k);
-        auto *sc = new QShortcut(this);
-        sc->setContext(Qt::ApplicationShortcut);   // also from the logs window
-        sc->setKeys(keys);
-        connect(sc, &QShortcut::activated, this, action);
-    };
-    // Ctrl + "+" is Ctrl + "=" on many keyboards, and the keypad has its own keys.
-    add(QKeySequence::keyBindings(QKeySequence::ZoomIn), {QKeySequence(QStringLiteral("Ctrl++")), QKeySequence(QStringLiteral("Ctrl+="))},
-        [this] { zoomBy(+1); });
-    add(QKeySequence::keyBindings(QKeySequence::ZoomOut), {QKeySequence(QStringLiteral("Ctrl+-"))}, [this] { zoomBy(-1); });
-    add({}, {QKeySequence(QStringLiteral("Ctrl+0"))}, [] {
-        if (Zoom *z = Zoom::instance(); z && !QApplication::activeModalWidget()) z->reset();
-    });
-
-    qApp->installEventFilter(this);   // the mouse wheel, wherever the pointer is
-    if (Zoom *z = Zoom::instance()) connect(z, &Zoom::changed, this, &MainWindow::scheduleRebuild);
-}
-
-void MainWindow::zoomBy(int steps)
-{
-    // A dialog is open (color picker, message...): the screens behind it must not be rebuilt under it.
-    if (QApplication::activeModalWidget()) return;
-    if (Zoom *z = Zoom::instance()) z->stepBy(steps);
 }
 
 // Pages of the stack: 0 main, 1 editor, 2 settings, 3 shortcuts. Every page gets its own header buttons.
@@ -151,7 +117,7 @@ void MainWindow::buildPages()
     connect(m_shortcuts, &ShortcutsPage::backRequested, this, [this] { m_stack->setCurrentIndex(0); });
 }
 
-// The language or the zoom changed: build every screen again (new texts / new sizes) and come back to the one that was
+// The language changed: build every screen again (new texts) and come back to the one that was
 // open. What the user was doing in the editor is carried over.
 void MainWindow::retranslateUi()
 {
@@ -178,8 +144,7 @@ void MainWindow::retranslateUi()
     m_stack->setCurrentIndex(page);
 }
 
-// Qt sends LanguageChange once per translator that is installed or removed, and a zoom change can come in several
-// steps in a row (mouse wheel): rebuild once, after all of them.
+// Qt sends LanguageChange once per translator that is installed or removed: rebuild once, after all of them.
 void MainWindow::scheduleRebuild()
 {
     if (m_retranslatePending) return;
@@ -196,17 +161,14 @@ void MainWindow::changeEvent(QEvent *ev)
     QWidget::changeEvent(ev);
 }
 
-// Tamaño mínimo: lo justo para ver 2 columnas x 2 filas de tarjetas (más cabecera, fila inferior y márgenes).
+// Minimum size: exactly 2 columns x 2 rows of cards (plus header, bottom row and margins), so the right edge of the
+// second card lines up with the settings button. The title does not count: it is cut off where the buttons start.
 void MainWindow::updateMinimumSize()
 {
-    m_root->ensurePolished();   // aplica la hoja de estilos para que los sizeHint usen las fuentes finales
-    const int kTop = Zoom::px(24), kBottom = bottomMargin(), kSpacing = Zoom::px(14);
-    // The scroll bar never widens the minimum: the cards shrink instead. But the header (title + buttons) and the other
-    // screens must fit too: a longer translation would otherwise be cut off at the smallest window.
+    m_root->ensurePolished();   // applies the style sheet, so the sizeHints use the final fonts
+    const int kTop = Ui::px(24), kBottom = bottomMargin(), kSpacing = Ui::px(14);
     int w = 2 * sideMargin() + 2 * DeviceCard::baseSize() + gap();
-    // The restart button is hidden while the service is stopped, but it takes room in the header once it appears.
-    const int restartRoom = !m_restartBtns.isEmpty() && m_restartBtns.first()->isHidden() ? btnSize() + Zoom::px(10) : 0;
-    w = qMax(w, 2 * sideMargin() + m_head->minimumSize().width() + restartRoom);
+    // The other screens must fit too.
     for (int i = 0; i < m_stack->count(); ++i) w = qMax(w, m_stack->widget(i)->minimumSizeHint().width());
     const int h = kTop + m_head->sizeHint().height() + kSpacing
                 + 2 * DeviceCard::baseSize() + gap()
@@ -219,14 +181,15 @@ QWidget *MainWindow::buildMainPage(const QString &loadError)
 {
     auto *page = new QWidget;
     auto *v = new QVBoxLayout(page);
-    v->setContentsMargins(sideMargin(), Zoom::px(24), sideMargin(), bottomMargin());
-    v->setSpacing(Zoom::px(14));
+    v->setContentsMargins(sideMargin(), Ui::px(24), sideMargin(), bottomMargin());
+    v->setSpacing(Ui::px(14));
 
     // Cabecera
     auto *head = new QHBoxLayout;
-    head->setSpacing(Zoom::px(10));
+    head->setSpacing(Ui::px(10));
     auto *title = new QLabel(tr("Winter's Unified Controller"));
     title->setObjectName("title");
+    title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);   // may be cut off in a narrow window
     head->addWidget(title, 1, Qt::AlignVCenter);
     // De izquierda a derecha: reiniciar (solo con el servicio activo), iniciar/detener, atajos, logs, opciones.
     // Reiniciar va a la izquierda para que al aparecer no mueva el resto de botones.
@@ -235,9 +198,9 @@ QWidget *MainWindow::buildMainPage(const QString &loadError)
     // Botón + (agregar control): cuadrado de esquinas redondeadas, va en la fila inferior a la derecha
     m_addBtn = new SvgButton("add-controller.svg");
     m_addBtn->setShape(SvgButton::Rounded);
-    m_addBtn->setRadius(Zoom::px(8));
+    m_addBtn->setRadius(Ui::px(8));
     m_addBtn->setFixedSize(fabSize(), fabSize());
-    m_addBtn->setIconSize(Zoom::px(30));
+    m_addBtn->setIconSize(Ui::px(30));
     m_addBtn->setToolTip(tr("Add controller"));
     v->addLayout(head);
 
@@ -279,7 +242,7 @@ QWidget *MainWindow::buildMainPage(const QString &loadError)
     // Fila inferior: texto a la izquierda y el + a la derecha. Al ir en su propia fila, la barra de
     // scroll termina justo encima y nunca pasa por debajo del botón.
     auto *bottom = new QHBoxLayout;
-    bottom->setSpacing(Zoom::px(12));
+    bottom->setSpacing(Ui::px(12));
     bottom->addWidget(foot, 1, Qt::AlignVCenter);
     bottom->addWidget(m_addBtn, 0, Qt::AlignBottom);
     v->addLayout(bottom);
@@ -299,20 +262,13 @@ void MainWindow::addHeaderButtons(QBoxLayout *into, int which)
         auto *b = new SvgButton(icon);
         b->setToolTip(tip);
         b->setFixedSize(btnSize(), btnSize());
-        b->setIconSize(Zoom::px(24));
+        b->setIconSize(Ui::px(24));
         into->addWidget(b, 0, Qt::AlignVCenter);
         list.push_back(b);
         return b;
     };
 
     if (which & BtnRestart) {
-        // Zoom level, only while it is not 100 %: right before the restart button, so it never moves the buttons.
-        if (Zoom::percent() != Zoom::kDefault) {
-            auto *z = new QLabel(QStringLiteral("%1 %").arg(Zoom::percent()));
-            z->setProperty("dim", true);
-            z->setToolTip(tr("Zoom. Ctrl + and Ctrl − (or Ctrl + mouse wheel) change it, Ctrl 0 restores 100 %."));
-            into->addWidget(z, 0, Qt::AlignVCenter);
-        }
         SvgButton *b = make("restart.svg", tr("Restart service"), m_restartBtns);
         b->hide();   // visible only while the service is not stopped (updateButtons)
         connect(b, &QAbstractButton::clicked, this, &MainWindow::restartCapture);
@@ -377,8 +333,8 @@ void MainWindow::rebuildCards()
 void MainWindow::relayoutCards(bool force)
 {
     const int kBarW = Theme::scrollBarWidth();   // QScrollBar width in the stylesheet (Theme.cpp)
-    const int kBarGap = Zoom::px(12);     // space between the cards and the scroll bar (as in the shortcuts page)
-    const int kMinCard = Zoom::px(190);   // below this a column is dropped instead of shrinking further
+    const int kBarGap = Ui::px(12);     // space between the cards and the scroll bar (as in the shortcuts page)
+    const int kMinCard = Ui::px(190);   // below this a column is dropped instead of shrinking further
 
     const int n = m_cards.size();
     const int full = m_scroll->width();      // frame-less: viewport + scroll bar (if any)
@@ -427,7 +383,7 @@ void MainWindow::startCardDrag(int index, const QPoint &grabbedAt)
 
     m_dropMark = new QFrame(m_cardsHost);
     m_dropMark->setAttribute(Qt::WA_TransparentForMouseEvents);
-    m_dropMark->setStyleSheet(Zoom::scaleCss(QString("background: transparent; border: 2px solid %1; border-radius: 8px;")
+    m_dropMark->setStyleSheet(Ui::scaleCss(QString("background: transparent; border: 2px solid %1; border-radius: 8px;")
                                                  .arg(Theme::accent().name())));
 
     m_dragGhost = new QLabel(m_root);
@@ -641,21 +597,6 @@ void MainWindow::paintEvent(QPaintEvent *)
 
 bool MainWindow::eventFilter(QObject *obj, QEvent *ev)
 {
-    // Ctrl + mouse wheel zooms the interface, over any widget of the app. One step per wheel notch (120 units);
-    // touchpads send many small deltas, which add up.
-    if (ev->type() == QEvent::Wheel && obj->isWidgetType()) {
-        auto *we = static_cast<QWheelEvent *>(ev);
-        if (we->modifiers() & Qt::ControlModifier) {
-            m_wheelAcc += we->angleDelta().y();
-            const int steps = m_wheelAcc / 120;   // truncates towards 0
-            if (steps != 0) {
-                m_wheelAcc -= steps * 120;
-                zoomBy(steps);
-            }
-            return true;   // never also scroll the list / change a slider or combo under the pointer
-        }
-        m_wheelAcc = 0;
-    }
     if (m_scroll && obj == m_scroll->viewport() && ev->type() == QEvent::Resize) relayoutCards();
     return QWidget::eventFilter(obj, ev);
 }

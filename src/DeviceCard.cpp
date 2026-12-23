@@ -2,7 +2,7 @@
 #include "Icons.h"
 #include "Theme.h"
 #include "ToggleSwitch.h"
-#include "Zoom.h"
+#include "Ui.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -14,10 +14,10 @@
 #include <QStyle>
 #include <QVBoxLayout>
 
-static int actionBtn() { return Zoom::px(28); }   // lado del cuadrado coloreado de editar / eliminar
-static int actionGap() { return Zoom::px(2); }    // separación entre esos cuadrados
+static int actionBtn() { return Ui::px(28); }   // lado del cuadrado coloreado de editar / eliminar
+static int actionGap() { return Ui::px(2); }    // separación entre esos cuadrados
 
-int DeviceCard::baseSize() { return Zoom::px(216); }
+int DeviceCard::baseSize() { return Ui::px(216); }
 
 // Label that always shows ONE line: what does not fit is replaced by "…" ("8BitDo Ultimate 2C Wir…").
 // Keeping the name at a constant height is what keeps the controller icon in the same place in every card.
@@ -75,7 +75,7 @@ static SvgButton *makeIconButton(const QString &svg, const QColor &color)
 {
     auto *b = new SvgButton(svg);
     b->setFixedSize(actionBtn(), actionBtn());
-    b->setIconSize(Zoom::px(26));
+    b->setIconSize(Ui::px(26));
     tintIconButton(b, color);
     return b;
 }
@@ -87,8 +87,8 @@ DeviceCard::DeviceCard(const DeviceInfo &d, const Theme *theme, QWidget *parent)
     setFixedSize(baseSize(), baseSize());
 
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(Zoom::px(14), Zoom::px(12), Zoom::px(14), Zoom::px(10));
-    v->setSpacing(Zoom::px(4));
+    v->setContentsMargins(Ui::px(14), Ui::px(12), Ui::px(14), Ui::px(10));
+    v->setSpacing(Ui::px(4));
 
     // Arriba: nombre
     m_name = new ElidedLabel(d.name);
@@ -98,7 +98,7 @@ DeviceCard::DeviceCard(const DeviceInfo &d, const Theme *theme, QWidget *parent)
     // Centro: icono
     m_icon = new GamepadIcon;
     m_icon->setSource(m_theme->gamepadSvgPath());
-    m_icon->setFixedSize(Zoom::px(140), Zoom::px(84));                 // mismo tamaño en todos los recuadros
+    m_icon->setFixedSize(Ui::px(140), Ui::px(84));                 // mismo tamaño en todos los recuadros
     v->addStretch(1);
     v->addWidget(m_icon, 0, Qt::AlignHCenter);
     v->addStretch(1);

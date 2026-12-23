@@ -1,5 +1,5 @@
 #include "ThemedComboBox.h"
-#include "Zoom.h"
+#include "Ui.h"
 
 #include <QAbstractItemView>
 #include <QEvent>
@@ -24,7 +24,7 @@ public:
 protected:
     void paintEvent(QPaintEvent *e) override
     {
-        const qreal r = Zoom::px(4);   // same radius as the field (Theme.cpp)
+        const qreal r = Ui::px(4);   // same radius as the field (Theme.cpp)
         const QRectF box(rect());
         QPainterPath inside;           // the rectangle with its bottom corners rounded
         inside.moveTo(box.left(), box.top());

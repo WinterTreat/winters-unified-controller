@@ -1,7 +1,7 @@
 #include "LogWindow.h"
 #include "ScrollBar.h"
 #include "Theme.h"
-#include "Zoom.h"
+#include "Ui.h"
 
 #include <QFontDatabase>
 #include <QHBoxLayout>
@@ -17,7 +17,7 @@
 LogWindow::LogWindow(Theme *theme) : QWidget(nullptr, Qt::Window), m_theme(theme)
 {
     setObjectName("Root");
-    resize(Zoom::px(760), Zoom::px(460));
+    resize(Ui::px(760), Ui::px(460));
 
     auto *v = new QVBoxLayout(this);
 
@@ -39,21 +39,19 @@ LogWindow::LogWindow(Theme *theme) : QWidget(nullptr, Qt::Window), m_theme(theme
 
     connect(m_clear, &QPushButton::clicked, m_view, &QPlainTextEdit::clear);
     connect(m_theme, &Theme::changed, this, &LogWindow::applyTheme);
-    if (Zoom *z = Zoom::instance()) connect(z, &Zoom::changed, this, &LogWindow::applyZoom);
     retranslate();
-    applyZoom();   // sizes, margins and font at the current zoom (it also applies the theme)
+    applyMetrics();   // sizes, margins and font (it also applies the theme)
 }
 
-// This window is not rebuilt when the zoom changes (it holds the log text): its few sizes are set again.
-void LogWindow::applyZoom()
+void LogWindow::applyMetrics()
 {
-    setMinimumSize(Zoom::px(380), Zoom::px(220));
+    setMinimumSize(Ui::px(380), Ui::px(220));
     auto *v = static_cast<QVBoxLayout *>(layout());
-    v->setContentsMargins(Zoom::px(16), Zoom::px(14), Zoom::px(16), Zoom::px(16));
-    v->setSpacing(Zoom::px(10));
+    v->setContentsMargins(Ui::px(16), Ui::px(14), Ui::px(16), Ui::px(16));
+    v->setSpacing(Ui::px(10));
     QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    if (mono.pointSizeF() > 0) mono.setPointSizeF(qMax(1.0, mono.pointSizeF() * Zoom::factor()));
-    else if (mono.pixelSize() > 0) mono.setPixelSize(qMax(1, qRound(mono.pixelSize() * Zoom::factor())));
+    if (mono.pointSizeF() > 0) mono.setPointSizeF(qMax(1.0, mono.pointSizeF() * Ui::kScale));
+    else if (mono.pixelSize() > 0) mono.setPixelSize(qMax(1, qRound(mono.pixelSize() * Ui::kScale)));
     m_view->setFont(mono);
     applyTheme();
 }
@@ -96,7 +94,7 @@ void LogWindow::applyTheme()
                 QColor(qRound(base.red() * (1 - a) + fg.red() * a), qRound(base.green() * (1 - a) + fg.green() * a),
                        qRound(base.blue() * (1 - a) + fg.blue() * a)));
 
-    const QString css = m_theme->styleSheet() + Zoom::scaleCss(extra);
+    const QString css = m_theme->styleSheet() + Ui::scaleCss(extra);
     if (css != m_appliedCss) {
         m_appliedCss = css;
         setStyleSheet(css);

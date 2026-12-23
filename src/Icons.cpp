@@ -1,6 +1,6 @@
 #include "Icons.h"
 
-#include "Zoom.h"
+#include "Ui.h"
 
 #include <QImage>
 #include <QPainter>
@@ -84,7 +84,7 @@ GamepadIcon::GamepadIcon(QWidget *parent)
     if (!m_renderer.isValid()) qWarning("No se pudo cargar :/icons/gamepad.svg");
 }
 
-QSize GamepadIcon::sizeHint() const { return {Zoom::px(120), Zoom::px(80)}; }
+QSize GamepadIcon::sizeHint() const { return {Ui::px(120), Ui::px(80)}; }
 
 void GamepadIcon::setSource(const QString &svgPath)
 {
@@ -101,6 +101,49 @@ void GamepadIcon::paintEvent(QPaintEvent *)
     Icons::drawTinted(p, m_renderer, QRectF(rect()), m_color);
 }
 
+// ------------------------------------------------------- icon picker
+
+GamepadPicker::GamepadPicker(QWidget *parent)
+    : QAbstractButton(parent), m_renderer(QStringLiteral(":/icons/gamepad.svg")),
+      m_pencil(QStringLiteral(":/icons/edit.svg")), m_color(200, 200, 200, 140), m_overlay(Qt::white)
+{
+    setCursor(Qt::PointingHandCursor);
+    setAttribute(Qt::WA_Hover);   // repaints when the pointer enters / leaves
+    setFocusPolicy(Qt::TabFocus);
+}
+
+void GamepadPicker::setSource(const QString &svgPath)
+{
+    if (!m_renderer.load(svgPath) || !m_renderer.isValid()) {
+        qWarning("Could not load %s: using the default icon", qPrintable(svgPath));
+        m_renderer.load(QStringLiteral(":/icons/gamepad.svg"));
+    }
+    update();
+}
+
+void GamepadPicker::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const bool active = underMouse() || hasFocus();
+    QColor icon = m_color;
+    if (active) {
+        QColor back = m_overlay;
+        back.setAlpha(isDown() ? 42 : 20);
+        p.setPen(Qt::NoPen);
+        p.setBrush(back);
+        p.drawRoundedRect(QRectF(rect()), Ui::px(6), Ui::px(6));
+        icon.setAlphaF(icon.alphaF() * 0.3f);
+    }
+    const qreal m = Ui::px(2);   // air between the icon and the edge of the hover background
+    Icons::drawTinted(p, m_renderer, QRectF(rect()).adjusted(m, m, -m, -m), icon);
+    if (active) {
+        const qreal side = Ui::px(24);
+        const QRectF box((width() - side) / 2, (height() - side) / 2, side, side);
+        Icons::drawTinted(p, m_pencil, box, m_overlay, true);
+    }
+}
+
 // ------------------------------------------------------- botones SVG
 
 SvgButton::SvgButton(const QString &resource, QWidget *parent) : QAbstractButton(parent)
@@ -109,9 +152,9 @@ SvgButton::SvgButton(const QString &resource, QWidget *parent) : QAbstractButton
     setAttribute(Qt::WA_Hover);
     setFocusPolicy(Qt::TabFocus);
     setIconResource(resource);
-    setFixedSize(Zoom::px(36), Zoom::px(36));
-    m_iconSize = Zoom::px(m_iconSize);   // the defaults in the header are for 100 %
-    m_radius = Zoom::px(m_radius);
+    setFixedSize(Ui::px(36), Ui::px(36));
+    m_iconSize = Ui::px(m_iconSize);   // the defaults in the header are for 100 %
+    m_radius = Ui::px(m_radius);
     setColors(QColor(200, 200, 200), Qt::transparent, QColor(255, 255, 255, 40), QColor(255, 255, 255, 70));
 }
 

@@ -47,7 +47,7 @@ private:
     bool m_keptInvert = false;      // "invert_axes" already present in controllers.json: preserved as is, never offered
 };
 
-// What the editor holds at a moment, so the screen can be built again (new language / zoom) without losing what the
+// What the editor holds at a moment, so the screen can be built again (new language) without losing what the
 // user was in the middle of.
 struct EditorSnapshot {
     bool valid = false;

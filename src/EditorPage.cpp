@@ -8,7 +8,7 @@
 #include "Profile.h"
 #include "Theme.h"
 #include "ThemedComboBox.h"
-#include "Zoom.h"
+#include "Ui.h"
 
 #include <algorithm>
 #include <QHash>
@@ -32,13 +32,13 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-// Sizes at the current interface zoom (see Zoom.h).
-static int minLabelW() { return Zoom::px(110); }   // narrowest column of the virtual controller's names
-static int rowH() { return Zoom::px(32); }         // height of a mapping row
-static int groupGap() { return Zoom::px(27); }     // space between two groups of a column
-static int btnSize() { return Zoom::px(38); }      // header buttons, same size as in the other screens
-static int clearW() { return Zoom::px(32); }       // button that empties a binding (red trash icon)
-static int barGap() { return Zoom::px(12); }       // standard space between the content and the scroll bar
+// Sizes of the interface (see Ui.h).
+static int minLabelW() { return Ui::px(110); }   // narrowest column of the virtual controller's names
+static int rowH() { return Ui::px(32); }         // height of a mapping row
+static int groupGap() { return Ui::px(27); }     // space between two groups of a column
+static int btnSize() { return Ui::px(38); }      // header buttons, same size as in the other screens
+static int clearW() { return Ui::px(32); }       // button that empties a binding (red trash icon)
+static int barGap() { return Ui::px(12); }       // standard space between the content and the scroll bar
 
 static QLabel *dimLabel(const QString &text, QWidget *parent = nullptr)
 {
@@ -65,7 +65,7 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
 {
     auto *h = new QHBoxLayout(this);
     h->setContentsMargins(0, 0, 0, 0);
-    h->setSpacing(Zoom::px(8));
+    h->setSpacing(Ui::px(8));
 
     // The name column is as wide as the longest name needs (EditorPage::syncNameWidth), so no translation gets cut
     // off by the capture box; when the window is too narrow for that, the name wraps onto a second line instead.
@@ -86,7 +86,7 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
     // Only the icon is red (same trash icon as the shortcuts screen); the button itself is neutral like the others.
     auto *clear = new SvgButton("delete.svg");
     clear->setFixedSize(clearW(), rowH());
-    clear->setIconSize(Zoom::px(20));
+    clear->setIconSize(Ui::px(20));
     clear->setToolTip(tr("Clear"));
     auto style = [clear, theme] {
         const QColor red("#e5534b"), fg = theme->foreground();
@@ -140,17 +140,17 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     : QWidget(parent), m_store(store), m_monitor(new ControllerMonitor(store, this)), m_theme(theme)
 {
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(Zoom::px(28), Zoom::px(20), Zoom::px(28), Zoom::px(16));
-    v->setSpacing(Zoom::px(8));
+    v->setContentsMargins(Ui::px(28), Ui::px(20), Ui::px(28), Ui::px(16));
+    v->setSpacing(Ui::px(8));
 
     // Cabecera
     auto *head = new QHBoxLayout;
-    head->setSpacing(Zoom::px(10));
+    head->setSpacing(Ui::px(10));
     auto *back = new SvgButton("back.svg");
     back->setFixedSize(btnSize(), btnSize());
-    back->setIconSize(Zoom::px(22));
+    back->setIconSize(Ui::px(22));
     back->setTrimToContent(true);
-    back->setIconOffset(QPointF(-Zoom::px(1), 0));
+    back->setIconOffset(QPointF(-Ui::px(1), 0));
     back->setToolTip(tr("Back"));
     auto styleBack = [back, theme] { back->setNeutral(theme->foreground()); };
     styleBack();
@@ -158,17 +158,17 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     m_title = new QLabel;
     m_title->setObjectName("title");
     head->addWidget(back, 0, Qt::AlignVCenter);
-    head->addSpacing(Zoom::px(2));
+    head->addSpacing(Ui::px(2));
     head->addWidget(m_title, 1, Qt::AlignVCenter);
     v->addLayout(head);
-    v->addSpacing(Zoom::px(4));
+    v->addSpacing(Ui::px(4));
 
     // Nombre del mando
     auto *panel = new QFrame;
     panel->setObjectName("panel");
     auto *pv = new QVBoxLayout(panel);
-    pv->setContentsMargins(Zoom::px(16), Zoom::px(12), Zoom::px(16), Zoom::px(12));
-    pv->setSpacing(Zoom::px(6));
+    pv->setContentsMargins(Ui::px(16), Ui::px(12), Ui::px(16), Ui::px(12));
+    pv->setSpacing(Ui::px(6));
     auto *h2 = new QLabel(tr("Physical controller"));
     h2->setObjectName("h2");
     pv->addWidget(h2);
@@ -183,19 +183,19 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     auto *refresh = m_refresh = new SvgButton("restart.svg");
     const int fieldH = m_name->sizeHint().height();   // provisional: syncNameWidth() sets the real one once styled
     refresh->setFixedSize(fieldH, fieldH);
-    refresh->setIconSize(Zoom::px(20));
+    refresh->setIconSize(Ui::px(20));
     refresh->setToolTip(tr("Refresh the list of connected controllers"));
     auto styleRefresh = [refresh, theme] { refresh->setNeutral(theme->foreground()); };
     styleRefresh();
     connect(theme, &Theme::changed, refresh, styleRefresh);
-    nameRow->setSpacing(Zoom::px(8));
+    nameRow->setSpacing(Ui::px(8));
     nameRow->addWidget(m_name, 1);
     nameRow->addWidget(refresh);
     pv->addLayout(nameRow);
     m_detectInfo = dimLabel({});
     pv->addWidget(m_detectInfo);
     v->addWidget(panel);
-    v->addSpacing(Zoom::px(4));
+    v->addSpacing(Ui::px(4));
 
     // Mapeo
     m_scroll = new QScrollArea;
@@ -223,7 +223,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
         auto *g = new QWidget;
         auto *gl = new QVBoxLayout(g);
         gl->setContentsMargins(0, 0, 0, 0);
-        gl->setSpacing(Zoom::px(4));
+        gl->setSpacing(Ui::px(4));
         auto *lbl = new QLabel(title);
         lbl->setObjectName("groupTitle");
         gl->addWidget(lbl);
@@ -263,7 +263,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     m_hiddenNote = dimLabel({});
     m_hiddenNote->hide();
     v->addWidget(m_hiddenNote);
-    v->addSpacing(Zoom::px(6));
+    v->addSpacing(Ui::px(6));
 
     // Pie
     auto *foot = new QHBoxLayout;
@@ -359,7 +359,7 @@ void EditorPage::syncNameWidth()
 {
     if (!isVisible() || m_rowWidgets.isEmpty()) return;
     m_name->ensurePolished();
-    const int fieldH = m_name->sizeHint().height();   // with the style sheet applied (the zoom changes it)
+    const int fieldH = m_name->sizeHint().height();   // with the style sheet applied (it sets the font)
     if (m_refresh->height() != fieldH) m_refresh->setFixedSize(fieldH, fieldH);
     int wanted = 0;
     for (MapRowWidget *w : std::as_const(m_rowWidgets)) wanted = qMax(wanted, w->nameWidth());

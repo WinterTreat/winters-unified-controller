@@ -1,6 +1,6 @@
 #include "AboutDialog.h"
 #include "Theme.h"
-#include "Zoom.h"
+#include "Ui.h"
 
 #include <QApplication>
 #include <QFile>
@@ -38,17 +38,17 @@ AboutDialog::AboutDialog(Theme *theme, QWidget *parent) : QDialog(parent), m_the
     setObjectName("Root");   // the theme's stylesheet is written for #Root
     setWindowTitle(tr("About Winter's Unified Controller"));
     setStyleSheet(m_theme->styleSheet());
-    setMinimumWidth(Zoom::px(420));
+    setMinimumWidth(Ui::px(420));
 
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(Zoom::px(28), Zoom::px(24), Zoom::px(28), Zoom::px(20));
-    v->setSpacing(Zoom::px(6));
+    v->setContentsMargins(Ui::px(28), Ui::px(24), Ui::px(28), Ui::px(20));
+    v->setSpacing(Ui::px(6));
 
     auto *icon = new QLabel;
-    icon->setPixmap(tintedLogo(Theme::accent(), Zoom::px(96), devicePixelRatioF()));
+    icon->setPixmap(tintedLogo(Theme::accent(), Ui::px(96), devicePixelRatioF()));
     icon->setAlignment(Qt::AlignCenter);
     v->addWidget(icon);
-    v->addSpacing(Zoom::px(8));
+    v->addSpacing(Ui::px(8));
 
     auto *name = new QLabel(QStringLiteral("Winter's Unified Controller"));
     name->setObjectName("title");
@@ -60,14 +60,14 @@ AboutDialog::AboutDialog(Theme *theme, QWidget *parent) : QDialog(parent), m_the
     version->setAlignment(Qt::AlignCenter);
     version->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(version);
-    v->addSpacing(Zoom::px(10));
+    v->addSpacing(Ui::px(10));
 
     auto *about = new QLabel(tr("Merges several game controllers into one virtual controller, "
                                 "and lets you map keyboard shortcuts to controller combos."));
     about->setWordWrap(true);
     about->setAlignment(Qt::AlignCenter);
     v->addWidget(about);
-    v->addSpacing(Zoom::px(6));
+    v->addSpacing(Ui::px(6));
 
     auto *link = new QLabel(QStringLiteral("<a href=\"%1\" style=\"color:%2\">%1</a>")
                                 .arg(QString::fromLatin1(kProjectUrl), m_theme->accentText().name()));
@@ -75,13 +75,13 @@ AboutDialog::AboutDialog(Theme *theme, QWidget *parent) : QDialog(parent), m_the
     link->setOpenExternalLinks(true);
     link->setAlignment(Qt::AlignCenter);
     v->addWidget(link);
-    v->addSpacing(Zoom::px(2));
+    v->addSpacing(Ui::px(2));
 
     auto *qt = new QLabel(tr("Built with Qt %1").arg(QString::fromLatin1(qVersion())));
     qt->setProperty("dim", true);
     qt->setAlignment(Qt::AlignCenter);
     v->addWidget(qt);
-    v->addSpacing(Zoom::px(14));
+    v->addSpacing(Ui::px(14));
 
     auto *close = new QPushButton(tr("Close"));
     close->setObjectName("primary");

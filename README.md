@@ -18,7 +18,7 @@ Winter's Unified Controller creates a single virtual gamepad (SInput, with gyro 
 - **Capture by pressing.** You don't type codes: click a field in the editor and press the control on your controller.
 - **Keyboard shortcuts from the controller.** Trigger key combinations (e.g. `META + W`) by pressing controller combos (e.g. `LT + RT + START`). Inputs keep reaching the game, shortcuts don't block them. Shortcuts can be a single tap or held while the combo lasts.
 - **Hides the physical controller.** While a controller is in use, it is locked and hidden from other apps so games don't see duplicates (restored when the service stops).
-- **Qt6 desktop app.** Manage controllers, shortcuts, the service and its logs from a GUI. Customizable theme and accent color, interface zoom (`Ctrl` + `+` / `-` / mouse wheel, `Ctrl` + `0` to reset; 80–120 %), and available in English and Spanish.
+- **Qt6 desktop app.** Manage controllers, shortcuts, the service and its logs from a GUI. Light and dark themes, customizable background and accent color, and available in English and Spanish.
 
 <!--
   IMAGE: controller editor (mapping screen).
