@@ -362,6 +362,7 @@ void EditorPage::load(const DeviceInfo &d, int index)
         }
     }
     updateHiddenNote();
+    m_scroll->verticalScrollBar()->setValue(0);   // the page is reused: always open it at the top
 }
 
 bool EditorPage::eventFilter(QObject *obj, QEvent *ev)
