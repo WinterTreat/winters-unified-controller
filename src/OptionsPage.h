@@ -33,6 +33,7 @@ private:
     void refreshGamepad();
     void applyName();
     void applyNameLive(const QString &text);
+    void applyPauseApps(const QString &text);
     void chooseSvg();
     void languageChosen();
 
@@ -42,6 +43,7 @@ private:
     SvgButton *m_back;
     QHBoxLayout *m_headerButtons;
     QLineEdit *m_name;
+    QLineEdit *m_pauseApps;
     QPushButton *m_swatch;
     SvgButton *m_reset;
     QSlider *m_slider;

@@ -424,6 +424,14 @@ Presiona el botón + para mapear tu primer mando.</translation>
 <context>
     <name>OptionsPage</name>
     <message>
+        <source>Pause for applications</source>
+        <translation>Pausar por aplicaciones</translation>
+    </message>
+    <message>
+        <source>The service pauses while any of these is open. Separate names with commas.</source>
+        <translation>El servicio se pausa mientras alguna esté abierta. Separa los nombres con comas.</translation>
+    </message>
+    <message>
         <location filename="../src/OptionsPage.cpp" line="70"/>
         <source>Back</source>
         <translation>Atrás</translation>

@@ -26,6 +26,10 @@ Winter's Unified Controller creates a single virtual gamepad (SInput, with gyro 
 -->
 ![Controller editor](docs/images/editor.png)
 
+## Pause for applications
+
+In **Settings → Pause for applications**, type executable names separated by commas (e.g. `retroarch, eldenring.exe`). While any of them is running, the virtual controller is removed and the physical ones are released; everything comes back when they close. The service still shows as running. Restart it after changing the list.
+
 ## Motion support
 
 The virtual controller speaks [SInput](https://docs.handheldlegend.com/s/sinput), so it keeps your custom name and forwards the gyro and accelerometer of the physical controller (if its kernel driver exposes them).

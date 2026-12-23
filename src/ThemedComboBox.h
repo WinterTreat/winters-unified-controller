@@ -16,13 +16,18 @@ class ThemedComboBox : public QComboBox {
 public:
     explicit ThemedComboBox(QWidget *parent = nullptr);
     void showPopup() override;
+    // false: scrolling over the field changes nothing (and does not focus it either)
+    void setWheelEnabled(bool on) { m_wheelEnabled = on; setFocusPolicy(on ? Qt::WheelFocus : Qt::StrongFocus); }
 
 protected:
     bool eventFilter(QObject *obj, QEvent *ev) override;
+    void wheelEvent(QWheelEvent *ev) override;
 
 private:
     void preparePopup();
     void setOpen(bool on);
+
+    bool m_wheelEnabled = true;
 
     QWidget *m_container = nullptr;   // the window that holds the list
     QFrame *m_frame = nullptr;        // border + rounded corners drawn over the list

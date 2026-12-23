@@ -8,6 +8,7 @@
 #include <QPainterPath>
 #include <QStyle>
 #include <QStyledItemDelegate>
+#include <QWheelEvent>
 
 namespace {
 
@@ -60,6 +61,13 @@ void ThemedComboBox::showPopup()
 {
     preparePopup();
     QComboBox::showPopup();
+}
+
+// An ignored wheel event goes on to the parent, so the page keeps scrolling.
+void ThemedComboBox::wheelEvent(QWheelEvent *ev)
+{
+    if (m_wheelEnabled) QComboBox::wheelEvent(ev);
+    else ev->ignore();
 }
 
 // Done once, before the list is shown for the first time (window flags and translucency cannot change afterwards).

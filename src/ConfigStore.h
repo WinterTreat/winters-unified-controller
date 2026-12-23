@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 struct MapRow {
@@ -45,6 +46,8 @@ public:
     // Compact snapshot of everything the service reads from the file. Two equal snapshots = same behavior.
     QByteArray fingerprint() const;
     bool setVirtualName(const QString &name);     // guarda en el JSON; false si es de solo lectura
+    QStringList pauseApps() const;                // "pause_apps": the service pauses while one of them runs
+    bool setPauseApps(const QStringList &apps);
 
     int shortcutCount() const { return m_shortcuts.size(); }
     ShortcutInfo shortcut(int i) const;

@@ -118,6 +118,22 @@ bool ConfigStore::setVirtualName(const QString &name)
     return save();
 }
 
+QStringList ConfigStore::pauseApps() const
+{
+    QStringList apps;
+    for (const QJsonValue &v : m_root.value("pause_apps").toArray()) apps << v.toString();
+    return apps;
+}
+
+bool ConfigStore::setPauseApps(const QStringList &apps)
+{
+    if (m_readOnly) return false;
+    if (apps == pauseApps()) return true;
+    if (apps.isEmpty()) m_root.remove("pause_apps");
+    else m_root["pause_apps"] = QJsonArray::fromStringList(apps);
+    return save();
+}
+
 ShortcutInfo ConfigStore::parseShortcut(const QJsonObject &o)
 {
     ShortcutInfo s;

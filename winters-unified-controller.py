@@ -43,6 +43,11 @@ Keyboard shortcuts ("shortcuts" in the JSON):
     ("Winter's Unified Controller Keyboard"), which is only created if there are active
     shortcuts.
 
+Pausing for applications ("pause_apps" in the JSON):
+  - A list of executable names, e.g. ["retroarch", "eldenring.exe"] (case does not matter).
+  - While any of them is running, the virtual controller and keyboard are removed and
+    the physical controllers are released. Everything comes back when they all close.
+
 Locking the physical controller:
   - grab():        locks the evdev (and joydev) interface for everybody else.
   - hide_physical: (needs root) removes all permissions from the physical
@@ -69,6 +74,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import signal
 import struct
 import sys
@@ -816,10 +822,32 @@ def watch_stdin(loop, stop):
     loop.add_reader(fd, on_readable)
 
 
+def running_apps(wanted):
+    """Which of the wanted executables (casefolded names) are running."""
+    found = set()
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit() or int(pid) == os.getpid():
+            continue
+        try:
+            with open(f"/proc/{pid}/comm", "rb") as f:
+                names = [f.read().strip()]          # truncated to 15 characters by the kernel
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                names.append(f.read().split(b"\0", 1)[0])
+        except OSError:
+            continue                                # the process has already ended
+        for raw in names:
+            # split on / and on \ (Windows games under Wine / Proton)
+            name = re.split(r"[/\\]", raw.decode(errors="ignore"))[-1].casefold()
+            if name in wanted:
+                found.add(name)
+    return found
+
+
 async def scan_loop(cfg, specs, shortcuts):
     kind = cfg.get("virtual_type", "sinput")
-    virt = (VirtualPad if kind == "xbox" else SInputPad)(cfg, shortcuts)
-    log(f"[*] '{cfg['virtual_name']}' created ({kind}, {len(shortcuts)} active shortcuts).")
+    pad_class = VirtualPad if kind == "xbox" else SInputPad
+    watched = {str(a).strip().casefold() for a in cfg.get("pause_apps") or [] if str(a).strip()}
+    virt = None      # None while paused
 
     active = {}      # path -> task of the controller in use
     ignored = set()  # paths already inspected that we are not interested in
@@ -832,7 +860,35 @@ async def scan_loop(cfg, specs, shortcuts):
     if ARGS.exit_on_stdin_close:
         watch_stdin(loop, stop)
 
+    async def release():
+        """Lets go of the physical controllers and removes the virtual one."""
+        nonlocal virt
+        tasks = list(active.values())
+        for t in tasks:
+            t.cancel()          # their cleanup restores the permissions
+        await asyncio.gather(*tasks, return_exceptions=True)
+        active.clear()
+        ignored.clear()         # inspect every device again afterwards
+        if virt is not None:
+            virt.close()
+            virt = None
+
     while not stop.is_set():
+        running = running_apps(watched) if watched else set()
+        if running:
+            if virt is not None:
+                log(f"[*] Paused: {', '.join(sorted(running))} is running.")
+                await release()
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=cfg.get("scan_interval", 1.0))
+            except asyncio.TimeoutError:
+                pass
+            continue
+
+        if virt is None:
+            virt = pad_class(cfg, shortcuts)
+            log(f"[*] '{cfg['virtual_name']}' created ({kind}, {len(shortcuts)} active shortcuts).")
+
         current = set(evdev.list_devices())
         ignored &= current   # forget the ones that disappeared (numbers get reused)
 
@@ -860,11 +916,7 @@ async def scan_loop(cfg, specs, shortcuts):
 
     # Clean exit: cancel the tasks so that they restore the permissions
     log("Exiting and restoring permissions...")
-    tasks = list(active.values())
-    for t in tasks:
-        t.cancel()
-    await asyncio.gather(*tasks, return_exceptions=True)
-    virt.close()
+    await release()
 
 
 def main():

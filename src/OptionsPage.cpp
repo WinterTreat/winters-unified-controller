@@ -128,6 +128,24 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
 
     body->addWidget(namePanel);
 
+    // ---- Pause while these applications are running
+    auto *appsPanel = new QFrame;
+    appsPanel->setObjectName("panel");
+    auto *apv = new QVBoxLayout(appsPanel);
+    apv->setContentsMargins(Zoom::px(18), Zoom::px(16), Zoom::px(18), Zoom::px(16));
+    apv->setSpacing(Zoom::px(12));
+    auto *aph = new QLabel(tr("Pause for applications"));
+    aph->setObjectName("h2");
+    apv->addWidget(aph);
+    auto *apHelp = new QLabel(tr("The service pauses while any of these is open. Separate names with commas."));
+    apHelp->setProperty("dim", true);
+    apHelp->setWordWrap(true);
+    apv->addWidget(apHelp);
+    m_pauseApps = new QLineEdit;
+    m_pauseApps->setPlaceholderText("retroarch, eldenring.exe");
+    apv->addWidget(m_pauseApps);
+    body->addWidget(appsPanel);
+
     // ---- Language
     auto *langPanel = new QFrame;
     langPanel->setObjectName("panel");
@@ -139,7 +157,9 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     lgv->addWidget(lgh);
     auto *lgRow = new QHBoxLayout;
     lgRow->setSpacing(Zoom::px(10));
-    m_language = new ThemedComboBox;
+    auto *language = new ThemedComboBox;
+    language->setWheelEnabled(false);
+    m_language = language;
     m_language->addItem(tr("System default"), I18n::kSystem);
     for (const I18n::Language &l : m_i18n->languages()) m_language->addItem(l.name, l.code);
     m_language->setCurrentIndex(qMax(0, m_language->findData(m_i18n->choice())));
@@ -285,6 +305,10 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     connect(m_language, &QComboBox::activated, this, &OptionsPage::languageChosen);
     connect(abBtn, &QPushButton::clicked, this, [this] { AboutDialog(m_theme, window()).exec(); });
 
+    connect(m_pauseApps, &QLineEdit::textEdited, this, &OptionsPage::applyPauseApps);
+
+    m_pauseApps->setText(m_store->pauseApps().join(", "));
+    m_pauseApps->setEnabled(!m_store->readOnly());
     m_name->setText(m_store->virtualName());
     m_name->setEnabled(!m_store->readOnly());
     refresh();
@@ -322,6 +346,17 @@ void OptionsPage::applyName()
     m_name->setText(name);
     if (name == m_store->virtualName()) return;
     m_store->setVirtualName(name);
+}
+
+// Saved while typing, like the name. The text is left as typed.
+void OptionsPage::applyPauseApps(const QString &text)
+{
+    QStringList apps;
+    for (const QString &part : text.split(',')) {
+        const QString app = part.trimmed();
+        if (!app.isEmpty()) apps << app;
+    }
+    m_store->setPauseApps(apps);
 }
 
 void OptionsPage::refresh()
