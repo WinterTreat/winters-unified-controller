@@ -1,5 +1,5 @@
 #pragma once
-#include "ConfigStore.h"
+#include "core/ConfigStore.h"
 
 #include <QFrame>
 #include <QWidget>

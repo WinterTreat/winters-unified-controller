@@ -1,9 +1,10 @@
 #pragma once
-#include "ConfigStore.h"
+#include "core/ConfigStore.h"
 
 #include <QWidget>
 #include <functional>
 
+class QAbstractButton;
 class CaptureField;
 class QResizeEvent;
 class ControllerMonitor;
@@ -28,6 +29,8 @@ public:
     // one, so the names line up and none is cut by the capture box next to it.
     int nameWidth() const;
     void setNameWidth(int w);
+    int textHeight() const;        // height the name needs (more than a row when it wraps)
+    void setRowHeight(int h);
     QString label() const { return m_label; }
     QString src() const;
     bool invert() const { return m_keptInvert; }   // not editable here: only carried over from the file
@@ -43,6 +46,7 @@ private:
     QString m_dst;
     QString m_label;
     QLabel *m_name;
+    QAbstractButton *m_clear = nullptr;
     CaptureField *m_src;
     bool m_keptInvert = false;      // "invert_axes" already present in controllers.json: preserved as is, never offered
 };
@@ -71,6 +75,7 @@ public:
     void restore(const EditorSnapshot &snap);
 
 protected:
+    bool eventFilter(QObject *obj, QEvent *ev) override;
     void showEvent(QShowEvent *ev) override;
     void hideEvent(QHideEvent *ev) override;
     void resizeEvent(QResizeEvent *ev) override;
@@ -86,6 +91,10 @@ private:
     void updateHiddenNote();
     void captureAfter(MapRowWidget *row);   // moves on to the row below `row` on screen
     void syncNameWidth();   // every row gets the same name column, as wide as the longest name needs (up to a limit)
+    // Fits the row heights to the window, so that the list as first seen ends on a whole row, with the same air
+    // above the buttons as below the panel.
+    void fitRows();
+    void updateFold();   // hides that air's worth of list while it is not scrolled
     void trySave();
 
     ConfigStore *m_store;

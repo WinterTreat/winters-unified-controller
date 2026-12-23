@@ -1,6 +1,7 @@
-#include "Icons.h"
+#include "widgets/Icons.h"
 
-#include "Ui.h"
+#include "theme/Theme.h"
+#include "theme/Ui.h"
 
 #include <QImage>
 #include <QKeyEvent>
@@ -254,8 +255,9 @@ void SvgButton::setColors(const QColor &icon, const QColor &bg, const QColor &ho
 
 void SvgButton::setNeutral(const QColor &fg)
 {
-    auto a = [](QColor c, int alpha) { c.setAlpha(alpha); return c; };
-    setColors(fg, a(fg, 20), a(fg, 42), a(fg, 64), a(fg, 30));
+    QColor border = fg;
+    border.setAlpha(Theme::boost(30, 0.3));
+    setColors(fg, Theme::tint(fg, 20), Theme::tint(fg, 42), Theme::tint(fg, 64), border);
 }
 
 void SvgButton::paintEvent(QPaintEvent *)

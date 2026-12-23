@@ -3,7 +3,7 @@
 #include <QEnterEvent>
 #include <QPropertyAnimation>
 
-#include "Ui.h"
+#include "theme/Ui.h"
 
 class ToggleSwitch : public QAbstractButton {
     Q_OBJECT

@@ -52,7 +52,7 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/$APP"
 sudo -v
 
 # ---- 1. Dependencies --------------------------------------------------------------------------
-DEPS=(base-devel cmake pkgconf qt6-base qt6-svg qt6-tools qt6-translations qt6-wayland sdl3 python python-evdev polkit wayland wayland-protocols)
+DEPS=(base-devel cmake pkgconf qt6-base qt6-svg qt6-tools qt6-translations qt6-wayland sdl3 kwindowsystem python python-evdev polkit wayland wayland-protocols)
 if [ "$DO_DEPS" -eq 1 ]; then
     if command -v pacman >/dev/null; then
         # `pacman -T` prints the ones that are not installed (groups such as base-devel are resolved by -S).

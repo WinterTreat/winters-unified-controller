@@ -14,34 +14,48 @@ qt_standard_project_setup()
 set(CMAKE_AUTORCC ON)
 
 qt_add_executable(winters-unified-controller-gui
-  src/main.cpp
-  src/AboutDialog.cpp  src/AboutDialog.h
-  src/I18n.cpp         src/I18n.h
-  src/MainWindow.cpp   src/MainWindow.h
-  src/EditorPage.cpp   src/EditorPage.h
-  src/OptionsPage.cpp  src/OptionsPage.h
-  src/ShortcutsPage.cpp src/ShortcutsPage.h
-  src/CaptureField.cpp src/CaptureField.h
-  src/KeyboardInhibitor.cpp src/KeyboardInhibitor.h
-  src/ControllerMonitor.cpp src/ControllerMonitor.h
-  src/AppSettings.cpp  src/AppSettings.h
-  src/DeviceCard.cpp   src/DeviceCard.h
-  src/ToggleSwitch.cpp src/ToggleSwitch.h
-  src/Icons.cpp        src/Icons.h
-  src/ConfigStore.cpp  src/ConfigStore.h
-  src/Theme.cpp        src/Theme.h
-  src/ThemedComboBox.cpp src/ThemedComboBox.h
-  src/Ui.cpp           src/Ui.h
-  src/InputProbe.cpp   src/InputProbe.h
-  src/ServiceController.cpp src/ServiceController.h
-  src/LogWindow.cpp    src/LogWindow.h
-  src/SdlProbe.cpp     src/SdlProbe.h
-  src/Profile.h
+  src/app/main.cpp
+  src/dialogs/AboutDialog.cpp  src/dialogs/AboutDialog.h
+  src/core/I18n.cpp         src/core/I18n.h
+  src/app/MainWindow.cpp   src/app/MainWindow.h
+  src/pages/EditorPage.cpp   src/pages/EditorPage.h
+  src/pages/OptionsPage.cpp  src/pages/OptionsPage.h
+  src/pages/ShortcutsPage.cpp src/pages/ShortcutsPage.h
+  src/widgets/CaptureField.cpp src/widgets/CaptureField.h
+  src/input/KeyboardInhibitor.cpp src/input/KeyboardInhibitor.h
+  src/input/ControllerMonitor.cpp src/input/ControllerMonitor.h
+  src/core/AppSettings.cpp  src/core/AppSettings.h
+  src/widgets/DeviceCard.cpp   src/widgets/DeviceCard.h
+  src/widgets/ToggleSwitch.cpp src/widgets/ToggleSwitch.h
+  src/widgets/Icons.cpp        src/widgets/Icons.h
+  src/core/ConfigStore.cpp  src/core/ConfigStore.h
+  src/theme/BlurBehind.cpp src/theme/BlurBehind.h
+  src/theme/Theme.cpp        src/theme/Theme.h
+  src/widgets/ThemedComboBox.cpp src/widgets/ThemedComboBox.h
+  src/theme/Ui.cpp           src/theme/Ui.h
+  src/input/InputProbe.cpp   src/input/InputProbe.h
+  src/core/ServiceController.cpp src/core/ServiceController.h
+  src/dialogs/LogWindow.cpp    src/dialogs/LogWindow.h
+  src/input/SdlProbe.cpp     src/input/SdlProbe.h
+  src/core/Profile.h
   resources/resources.qrc
 )
+# Includes are written from src/ (e.g. "widgets/Icons.h"), so each one says which part of the app it comes from.
+target_include_directories(winters-unified-controller-gui PRIVATE src)
 target_link_libraries(winters-unified-controller-gui PRIVATE Qt6::Widgets Qt6::Svg Qt6::DBus SDL3::SDL3)
 # The version shown in Settings > About and by --version: the one of project() above.
 target_compile_definitions(winters-unified-controller-gui PRIVATE WINTERS_VERSION="${PROJECT_VERSION}")
+
+# Optional: blur behind the cards and buttons when the background is translucent (KDE Plasma, through
+# KWindowSystem). Without it the app still builds, and makes those elements more solid instead.
+find_package(KF6WindowSystem QUIET)
+if(KF6WindowSystem_FOUND)
+  target_link_libraries(winters-unified-controller-gui PRIVATE KF6::WindowSystem)
+  target_compile_definitions(winters-unified-controller-gui PRIVATE WINTERS_BLUR)
+  message(STATUS "Blur behind elements: enabled")
+else()
+  message(STATUS "Blur behind elements: disabled (needs KWindowSystem, package kwindowsystem)")
+endif()
 
 # Translations. English is the language of the strings in the code; every other language is a .ts file here, compiled
 # to .qm and embedded in the executable under :/i18n. To add a language: create its .ts (see translations/README.md)

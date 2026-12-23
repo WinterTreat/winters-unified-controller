@@ -1,4 +1,4 @@
-#include "InputProbe.h"
+#include "input/InputProbe.h"
 
 #include <QFile>
 #include <QRegularExpression>

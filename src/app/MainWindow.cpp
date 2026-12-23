@@ -1,17 +1,17 @@
-#include "MainWindow.h"
-#include "ScrollBar.h"
-#include "ConfigStore.h"
-#include "DeviceCard.h"
-#include "EditorPage.h"
-#include "I18n.h"
-#include "Icons.h"
-#include "InputProbe.h"
-#include "LogWindow.h"
-#include "OptionsPage.h"
-#include "ServiceController.h"
-#include "ShortcutsPage.h"
-#include "Theme.h"
-#include "Ui.h"
+#include "app/MainWindow.h"
+#include "widgets/ScrollBar.h"
+#include "core/ConfigStore.h"
+#include "widgets/DeviceCard.h"
+#include "pages/EditorPage.h"
+#include "core/I18n.h"
+#include "widgets/Icons.h"
+#include "input/InputProbe.h"
+#include "dialogs/LogWindow.h"
+#include "pages/OptionsPage.h"
+#include "core/ServiceController.h"
+#include "pages/ShortcutsPage.h"
+#include "theme/Theme.h"
+#include "theme/Ui.h"
 
 #include <QApplication>
 #include <QCloseEvent>
@@ -578,7 +578,7 @@ void MainWindow::confirmDelete(int index)
 void MainWindow::applyTheme()
 {
     const QString css = m_theme->styleSheet();
-    if (css != m_appliedCss) {            // al mover la opacidad solo hace falta repintar
+    if (css != m_appliedCss) {            // opacity is part of it: the surfaces get more solid
         m_appliedCss = css;
         m_root->setStyleSheet(css);
     }

@@ -1,4 +1,4 @@
-#include "KeyboardInhibitor.h"
+#include "input/KeyboardInhibitor.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>

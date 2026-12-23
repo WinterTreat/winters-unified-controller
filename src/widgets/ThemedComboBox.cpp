@@ -1,5 +1,5 @@
-#include "ThemedComboBox.h"
-#include "Ui.h"
+#include "widgets/ThemedComboBox.h"
+#include "theme/Ui.h"
 
 #include <QAbstractItemView>
 #include <QEvent>

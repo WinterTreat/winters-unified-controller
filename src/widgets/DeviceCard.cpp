@@ -1,8 +1,8 @@
-#include "DeviceCard.h"
-#include "Icons.h"
-#include "Theme.h"
-#include "ToggleSwitch.h"
-#include "Ui.h"
+#include "widgets/DeviceCard.h"
+#include "widgets/Icons.h"
+#include "theme/Theme.h"
+#include "widgets/ToggleSwitch.h"
+#include "theme/Ui.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -143,7 +143,7 @@ void DeviceCard::updateLook()
     m_name->setProperty("off", !m_enabled);
     repolish(m_name);
     QColor c = m_connected ? m_theme->accentText() : m_fg;
-    c.setAlpha(m_enabled ? (m_connected ? 255 : 150) : 70);
+    c.setAlpha(Theme::boost(m_enabled ? (m_connected ? 255 : 150) : 70, 0.65));
     m_icon->setColor(c);
     tintIconButton(m_edit, m_theme->accentText());
     m_icon->setToolTip(m_connected ? tr("Captured by Winter's Unified Controller") : tr("Not captured"));

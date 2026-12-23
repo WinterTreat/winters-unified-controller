@@ -1,12 +1,12 @@
-#include "OptionsPage.h"
-#include "AboutDialog.h"
-#include "ConfigStore.h"
-#include "I18n.h"
-#include "Icons.h"
-#include "ScrollBar.h"
-#include "Theme.h"
-#include "ThemedComboBox.h"
-#include "Ui.h"
+#include "pages/OptionsPage.h"
+#include "dialogs/AboutDialog.h"
+#include "core/ConfigStore.h"
+#include "core/I18n.h"
+#include "widgets/Icons.h"
+#include "widgets/ScrollBar.h"
+#include "theme/Theme.h"
+#include "widgets/ThemedComboBox.h"
+#include "theme/Ui.h"
 
 #include <QColorDialog>
 #include <QComboBox>

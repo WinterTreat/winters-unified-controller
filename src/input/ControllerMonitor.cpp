@@ -1,6 +1,6 @@
-#include "ControllerMonitor.h"
-#include "ConfigStore.h"
-#include "InputProbe.h"
+#include "input/ControllerMonitor.h"
+#include "core/ConfigStore.h"
+#include "input/InputProbe.h"
 
 #include <QDebug>
 #include <QDir>

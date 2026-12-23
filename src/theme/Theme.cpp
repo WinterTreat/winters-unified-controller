@@ -1,6 +1,6 @@
-#include "Theme.h"
-#include "AppSettings.h"
-#include "Ui.h"
+#include "theme/Theme.h"
+#include "core/AppSettings.h"
+#include "theme/Ui.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -21,6 +21,30 @@ static QColor &accentRef()
 }
 
 QColor Theme::accent() { return accentRef(); }
+
+// Copy of the current background, for tint() / boost(): the custom-painted widgets have no Theme pointer.
+static QColor s_backdrop(Theme::kDefaultColor);
+static double s_transparency = 0.0;   // 0 = opaque window (or nothing to compensate)
+static bool s_blurBehind = false;
+
+void Theme::setBlurBehind(bool on) { s_blurBehind = on; }
+
+static constexpr double kVeil = 0.85;   // how much the surfaces compensate the transparency (0 = not at all)
+
+QColor Theme::tint(QColor color, int alpha)
+{
+    const double a = alpha / 255.0, veil = kVeil * s_transparency;
+    const double out = a + veil * (1 - a);   // `color` composited over the veil
+    if (out <= 0) { color.setAlpha(0); return color; }
+    auto mix = [&](int c, int b) { return qRound((c * a + b * veil * (1 - a)) / out); };
+    return QColor(mix(color.red(), s_backdrop.red()), mix(color.green(), s_backdrop.green()),
+                  mix(color.blue(), s_backdrop.blue()), qRound(out * 255));
+}
+
+int Theme::boost(int alpha, double strength)
+{
+    return qRound(alpha + (255 - alpha) * strength * s_transparency);
+}
 
 // WCAG relative luminance (linear light, 0 = black .. 1 = white). The channels must be linearized first: weighing the
 // raw sRGB values (as an earlier version did) misjudges the mid-tones, e.g. it picked black text on orange.
@@ -72,6 +96,9 @@ Theme::Theme(AppSettings *settings, QObject *parent) : QObject(parent), m_settin
 
 void Theme::save() const
 {
+    s_backdrop = m_color;   // every change of color / opacity ends here
+    s_transparency = s_blurBehind ? 0.0 : 1.0 - m_opacity / 100.0;
+
     m_settings->setValue("background/color", m_color.name());
     m_settings->setValue("background/opacity", m_opacity);
     m_settings->setValue("accent/color", accent().name());
@@ -279,7 +306,7 @@ QWidget#Root { background: transparent; }
     border-radius: 4px; padding: 7px 14px; font-size: 13px;
 }
 #Root QPushButton:hover { background: @HOVER@; }
-#Root QPushButton:pressed { background: @BORDER@; }
+#Root QPushButton:pressed { background: @PRESSED@; }
 #Root QPushButton#primary { background: @ACC@; color: @ONACC@; border: none; font-weight: 600; }
 #Root QPushButton#primary:hover { background: @ACCH@; }
 #Root QPushButton[danger="true"]:hover { background: rgba(224,70,70,70); border-color: #e04646; }
@@ -351,13 +378,18 @@ QWidget#Root { background: transparent; }
     css.replace("@ARROW@", arrowImage(fg));
     css.replace("@FG@", fg.name());
     css.replace("@ERR@", QString::fromLatin1(isLight() ? "#b3261e" : "#ff6b6b"));
-    css.replace("@DIM@", rgba(fg, 150));
-    css.replace("@CARDH@", rgba(fg, 27));   // card under the mouse: a slightly lighter grey
-    css.replace("@CARD@", rgba(fg, 14));
+    auto surface = [&fg](int alpha) {
+        const QColor c = tint(fg, alpha);
+        return rgba(c, c.alpha());
+    };
+    css.replace("@DIM@", rgba(fg, boost(150, 0.75)));
+    css.replace("@CARDH@", surface(27));   // card under the mouse: a slightly lighter grey
+    css.replace("@CARD@", surface(14));
     css.replace("@POPBORDER@", mixColors(m_color, fg, 30 / 255.0).name());   // @BORDER@ over the window, as a solid color
-    css.replace("@BORDER@", rgba(fg, 30));
-    css.replace("@FIELD@", rgba(fg, 20));
-    css.replace("@HOVER@", rgba(fg, 42));
+    css.replace("@BORDER@", rgba(fg, boost(30, 0.3)));
+    css.replace("@PRESSED@", surface(30));
+    css.replace("@FIELD@", surface(20));
+    css.replace("@HOVER@", surface(42));
     css.replace("@POPUP@", popup.name());
     css.replace("@ONACC@", onAccent().name());
     css.replace("@ACCT@", accentText().name());

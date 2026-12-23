@@ -1,6 +1,6 @@
-#include "AboutDialog.h"
-#include "Theme.h"
-#include "Ui.h"
+#include "dialogs/AboutDialog.h"
+#include "theme/Theme.h"
+#include "theme/Ui.h"
 
 #include <QApplication>
 #include <QFile>

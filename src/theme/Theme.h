@@ -30,6 +30,15 @@ public:
     // there is a single Theme per app. It tints: the controller toggles and shortcut boxes, the add / save
     // buttons, the sliders, focus borders and the icon of a captured controller.
     static QColor accent();
+    // Surfaces (cards, fields, buttons, lines, secondary text) get more solid as the window gets more transparent,
+    // so they stay readable over whatever is behind. At 100 % opacity both return the plain color and alpha.
+    // tint(): `color` at `alpha`, over a veil of the background color. For fills.
+    // boost(): a higher alpha, for what has no fill of its own (text, icons, borders); `strength` is 0..1.
+    static QColor tint(QColor color, int alpha);
+    static int boost(int alpha, double strength);
+    // With the desktop blurring behind the elements (see BlurBehind) they need no compensation: tint() and boost()
+    // return the plain values. Call before creating the Theme.
+    static void setBlurBehind(bool on);
     // Sizes of the opacity slider, both even so the handle is a perfect circle and the groove
     // ends are exact half circles: groove = height of the bar, handle = outer diameter of the knob (border included).
     struct SliderMetrics { int groove; int handle; };

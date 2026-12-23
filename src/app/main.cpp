@@ -1,11 +1,12 @@
-#include "AppSettings.h"
-#include "ConfigStore.h"
-#include "I18n.h"
-#include "InputProbe.h"
-#include "MainWindow.h"
-#include "SdlProbe.h"
-#include "Theme.h"
-#include "Ui.h"
+#include "core/AppSettings.h"
+#include "core/ConfigStore.h"
+#include "core/I18n.h"
+#include "input/InputProbe.h"
+#include "app/MainWindow.h"
+#include "input/SdlProbe.h"
+#include "theme/BlurBehind.h"
+#include "theme/Theme.h"
+#include "theme/Ui.h"
 
 #include <QApplication>
 #include <cstdio>
@@ -63,9 +64,12 @@ int main(int argc, char *argv[])
     const bool ok = store.load(path, &error);
 
     AppSettings settings(AppSettings::defaultPath());   // settings.json in ~/.config/winters-unified-controller
+    const bool blur = BlurBehind::available();
+    Theme::setBlurBehind(blur);
     Theme theme(&settings);
     I18n i18n(&settings);   // installs the translation chosen in Settings (or the desktop's) before any window exists
     MainWindow w(&store, &theme, &i18n, ok ? QString() : error);
+    if (blur) new BlurBehind(&w, &theme);   // owned by the window
     w.show();
     return app.exec();
 }

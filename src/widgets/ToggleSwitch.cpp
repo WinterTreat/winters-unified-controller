@@ -1,5 +1,5 @@
-#include "ToggleSwitch.h"
-#include "Theme.h"
+#include "widgets/ToggleSwitch.h"
+#include "theme/Theme.h"
 
 #include <QPainter>
 
@@ -31,7 +31,7 @@ void ToggleSwitch::paintEvent(QPaintEvent *)
     if (!isEnabled()) p.setOpacity(0.45);
     const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
 
-    const QColor off(128, 128, 128, 120), on = Theme::accent();
+    const QColor off = Theme::tint(QColor(128, 128, 128), 120), on = Theme::accent();
     auto mix = [&](int a, int b) { return int(a + (b - a) * m_offset); };
     const QColor track(mix(off.red(), on.red()), mix(off.green(), on.green()),
                        mix(off.blue(), on.blue()), mix(off.alpha(), on.alpha()));
@@ -73,8 +73,8 @@ void ToggleBox::paintEvent(QPaintEvent *)
     // The grey box is always the full size of the widget; when enabled, the accent-colored square is drawn inside it,
     // a few pixels smaller, so the grey shows around it like a frame.
     const QRectF box(rect());
-    QColor base(128, 128, 128, 110);
-    if (!isDown() && underMouse()) base = QColor(128, 128, 128, 150);
+    QColor base = Theme::tint(QColor(128, 128, 128), 110);
+    if (!isDown() && underMouse()) base = Theme::tint(QColor(128, 128, 128), 150);
 
     p.setPen(Qt::NoPen);
     p.setBrush(base);

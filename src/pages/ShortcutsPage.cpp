@@ -1,11 +1,11 @@
-#include "ShortcutsPage.h"
-#include "ScrollBar.h"
-#include "CaptureField.h"
-#include "ControllerMonitor.h"
-#include "Icons.h"
-#include "Theme.h"
-#include "ToggleSwitch.h"
-#include "Ui.h"
+#include "pages/ShortcutsPage.h"
+#include "widgets/ScrollBar.h"
+#include "widgets/CaptureField.h"
+#include "input/ControllerMonitor.h"
+#include "widgets/Icons.h"
+#include "theme/Theme.h"
+#include "widgets/ToggleSwitch.h"
+#include "theme/Ui.h"
 
 #include <QHBoxLayout>
 #include <QHideEvent>
@@ -168,8 +168,9 @@ ShortcutRowWidget::ShortcutRowWidget(const ShortcutInfo &s, bool draft, Theme *t
     auto styleDelete = [theme, red](SvgButton *b) {
         // Red icon on the same faint background as the other buttons.
         QColor fg = theme->foreground();
-        auto a = [](QColor c, int alpha) { c.setAlpha(alpha); return c; };
-        b->setColors(red, a(fg, 20), a(fg, 42), a(fg, 64), a(fg, 30));
+        QColor border = fg;
+        border.setAlpha(Theme::boost(30, 0.3));
+        b->setColors(red, Theme::tint(fg, 20), Theme::tint(fg, 42), Theme::tint(fg, 64), border);
     };
     if (draft) {
         // A draft has no add button (it is added by itself), only the trash, in the same place as a saved row's.

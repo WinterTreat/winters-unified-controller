@@ -48,8 +48,10 @@ Dependencies (installed automatically by `install.sh` with `pacman`):
 
 ```
 base-devel cmake pkgconf qt6-base qt6-svg qt6-tools qt6-translations qt6-wayland
-sdl3 python python-evdev polkit wayland wayland-protocols
+sdl3 kwindowsystem python python-evdev polkit wayland wayland-protocols
 ```
+
+With a translucent background, KDE Plasma (with its **Blur** desktop effect on) blurs what is behind the cards and buttons. Elsewhere they become more solid instead.
 
 ## Installation
 
@@ -142,6 +144,25 @@ rm -rf ~/.config/winters-unified-controller
 ## Other distributions
 
 The installer only supports `pacman`. On other distros, install the equivalent packages (Qt6 base/svg/tools/wayland, SDL3, CMake, Python 3 with `evdev`, polkit), then run `./install.sh --no-deps`. It builds with CMake and needs Qt ≥ 6.4.
+
+## Project structure
+
+```
+winters-unified-controller.py   the background service: reads the physical controllers, creates the virtual one
+src/                            the Qt interface
+  app/        entry point and main window (switches between screens)
+  pages/      the screens: controller editor, settings, keyboard shortcuts
+  dialogs/    secondary windows: about, logs
+  widgets/    reusable controls: capture field, device card, toggles, icons...
+  theme/      colors, opacity, style sheet and sizes
+  input/      controller detection and input capture
+  core/       configuration files, settings, languages and service control
+resources/     icons
+translations/  one .ts file per language
+packaging/     desktop entry, udev rule and permissions
+```
+
+The interface and the service do not call each other: the interface writes `controllers.json`, and controls the service through systemd.
 
 ## Translations
 

@@ -1,14 +1,14 @@
-#include "EditorPage.h"
-#include "CaptureField.h"
-#include "Icons.h"
-#include "ControllerMonitor.h"
-#include "ScrollBar.h"
-#include "InputProbe.h"
-#include "SdlProbe.h"
-#include "Profile.h"
-#include "Theme.h"
-#include "ThemedComboBox.h"
-#include "Ui.h"
+#include "pages/EditorPage.h"
+#include "widgets/CaptureField.h"
+#include "widgets/Icons.h"
+#include "input/ControllerMonitor.h"
+#include "widgets/ScrollBar.h"
+#include "input/InputProbe.h"
+#include "input/SdlProbe.h"
+#include "core/Profile.h"
+#include "theme/Theme.h"
+#include "widgets/ThemedComboBox.h"
+#include "theme/Ui.h"
 
 #include <algorithm>
 #include <QHash>
@@ -38,6 +38,9 @@ static int rowH() { return Ui::px(32); }         // height of a mapping row
 static int groupGap() { return Ui::px(27); }     // space between two groups of a column
 static int btnSize() { return Ui::px(38); }      // header buttons, same size as in the other screens
 static int clearW() { return Ui::px(32); }       // button that empties a binding (red trash icon)
+static int listAir() { return Ui::px(12); }     // air above / below the list at the start / end of the scroll
+// Air below the list. A little more than above: the group title carries its own inner margin, and this makes both look equal.
+static int footAir() { return listAir() + Ui::px(2); }
 static int barGap() { return Ui::px(12); }       // standard space between the content and the scroll bar
 
 static QLabel *dimLabel(const QString &text, QWidget *parent = nullptr)
@@ -65,7 +68,7 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
 {
     auto *h = new QHBoxLayout(this);
     h->setContentsMargins(0, 0, 0, 0);
-    h->setSpacing(Ui::px(8));
+    h->setSpacing(Ui::px(16));   // between the name and its capture box
 
     // The name column is as wide as the longest name needs (EditorPage::syncNameWidth), so no translation gets cut
     // off by the capture box; when the window is too narrow for that, the name wraps onto a second line instead.
@@ -85,13 +88,15 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
 
     // Only the icon is red (same trash icon as the shortcuts screen); the button itself is neutral like the others.
     auto *clear = new SvgButton("delete.svg");
+    m_clear = clear;
     clear->setFixedSize(clearW(), rowH());
     clear->setIconSize(Ui::px(20));
     clear->setToolTip(tr("Clear"));
     auto style = [clear, theme] {
         const QColor red("#e5534b"), fg = theme->foreground();
-        auto a = [](QColor c, int alpha) { c.setAlpha(alpha); return c; };
-        clear->setColors(red, a(fg, 20), a(fg, 42), a(fg, 64), a(fg, 30));
+        QColor border = fg;
+        border.setAlpha(Theme::boost(30, 0.3));
+        clear->setColors(red, Theme::tint(fg, 20), Theme::tint(fg, 42), Theme::tint(fg, 64), border);
     };
     style();
     connect(theme, &Theme::changed, clear, style);
@@ -122,6 +127,14 @@ int MapRowWidget::nameWidth() const
 }
 
 void MapRowWidget::setNameWidth(int w) { m_name->setFixedWidth(w); }
+
+int MapRowWidget::textHeight() const { return m_name->heightForWidth(m_name->width()); }
+
+void MapRowWidget::setRowHeight(int h)
+{
+    m_src->setFixedHeight(h);
+    m_clear->setFixedHeight(h);
+}
 
 QString MapRowWidget::src() const { return m_src->value().trimmed().toUpper(); }
 
@@ -168,7 +181,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     panel->setObjectName("panel");
     auto *pv = new QVBoxLayout(panel);
     pv->setContentsMargins(Ui::px(16), Ui::px(12), Ui::px(16), Ui::px(12));
-    pv->setSpacing(Ui::px(6));
+    pv->setSpacing(Ui::px(10));
     auto *h2 = new QLabel(tr("Physical controller"));
     h2->setObjectName("h2");
     pv->addWidget(h2);
@@ -194,8 +207,10 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     pv->addLayout(nameRow);
     m_detectInfo = dimLabel({});
     pv->addWidget(m_detectInfo);
-    v->addWidget(panel);
-    v->addSpacing(Ui::px(4));
+    // The panel, the list and the footer buttons touch (no spacing), so what scrolls disappears right at their edges.
+    auto *body = new QVBoxLayout;
+    body->setSpacing(0);
+    body->addWidget(panel);
 
     // Mapeo
     m_scroll = new QScrollArea;
@@ -205,7 +220,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     auto *host = new QWidget;
     m_rows = new QVBoxLayout(host);
-    m_rows->setContentsMargins(0, 0, 0, 0);
+    m_rows->setContentsMargins(0, listAir(), 0, footAir());   // inside the list, so it scrolls with it
     m_rows->setSpacing(groupGap());
     // One row per control of the virtual controller (fixed layout, only the physical side is chosen), gathered in
     // titled groups. A control missing from profileGroups() still gets a row, in a last "Other" group.
@@ -227,6 +242,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
         auto *lbl = new QLabel(title);
         lbl->setObjectName("groupTitle");
         gl->addWidget(lbl);
+        gl->addSpacing(Ui::px(4));
         for (const CodeLabel &t : targets) {
             auto *w = new MapRowWidget(t, m_monitor, deviceName, theme);
             m_rowWidgets.push_back(w);
@@ -249,24 +265,32 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     for (int i = 0; i < profileTargets().size(); ++i) order.insert(QString::fromLatin1(profileTargets().at(i).code), i);
     std::stable_sort(m_rowWidgets.begin(), m_rowWidgets.end(),
                      [&order](const MapRowWidget *a, const MapRowWidget *b) { return order.value(a->dst()) < order.value(b->dst()); });
+    m_hiddenNote = dimLabel({});
+    m_hiddenNote->hide();
+    m_rows->addWidget(m_hiddenNote);   // last thing of the list
     m_rows->addStretch(1);   // free space goes below the groups
     m_scroll->setWidget(host);
     // Standard air (12 px) between the rows and the scroll bar, only while the bar is there (narrow window).
     connect(m_scroll->verticalScrollBar(), &QScrollBar::rangeChanged, this, [this](int, int max) {
         const int right = max > 0 ? barGap() : 0;
-        if (m_rows->contentsMargins().right() != right) m_rows->setContentsMargins(0, 0, right, 0);
+        if (m_rows->contentsMargins().right() != right) m_rows->setContentsMargins(0, listAir(), right, footAir());
     });
     host->setAutoFillBackground(false);
     m_scroll->viewport()->setAutoFillBackground(false);
-    v->addWidget(m_scroll, 1);
-
-    m_hiddenNote = dimLabel({});
-    m_hiddenNote->hide();
-    v->addWidget(m_hiddenNote);
-    v->addSpacing(Ui::px(6));
+    // The list reaches the panel and the buttons, but the scroll bar keeps its distance from both.
+    m_scroll->verticalScrollBar()->setStyleSheet(
+        QStringLiteral("QScrollBar:vertical { margin: %1px 0; }").arg(listAir()));
+    body->addWidget(m_scroll, 1);
+    m_scroll->viewport()->installEventFilter(this);
+    connect(m_scroll->verticalScrollBar(), &QScrollBar::valueChanged, this, &EditorPage::updateFold);
+    connect(m_scroll->verticalScrollBar(), &QScrollBar::rangeChanged, this, [this] {
+        updateFold();
+        QTimer::singleShot(0, this, [this] { fitRows(); });
+    });
 
     // Pie
     auto *foot = new QHBoxLayout;
+    foot->setSpacing(Ui::px(8));   // explicit: it would otherwise inherit the 0 of the layout around it
     auto *stdBtn = new QPushButton(tr("Standard mapping"));
     stdBtn->setToolTip(tr("Assigns every virtual control the physical control with the same name (1 to 1)"));
     auto *clear = new QPushButton(tr("Clear all"));
@@ -278,7 +302,8 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     foot->addStretch(1);
     foot->addWidget(cancel);
     foot->addWidget(save);
-    v->addLayout(foot);
+    body->addLayout(foot);
+    v->addLayout(body, 1);
 
     connect(back, &QPushButton::clicked, this, &EditorPage::finished);
     connect(cancel, &QPushButton::clicked, this, &EditorPage::finished);
@@ -339,11 +364,64 @@ void EditorPage::load(const DeviceInfo &d, int index)
     updateHiddenNote();
 }
 
+bool EditorPage::eventFilter(QObject *obj, QEvent *ev)
+{
+    // Queued: the list has to be laid out at its new size before it can be measured.
+    if (obj == m_scroll->viewport() && ev->type() == QEvent::Resize)
+        QTimer::singleShot(0, this, [this] { fitRows(); });
+    return QWidget::eventFilter(obj, ev);
+}
+
+void EditorPage::fitRows()
+{
+    if (!isVisible()) return;
+    const int target = m_scroll->viewport()->height() - footAir();   // where a row should end
+    int best = -1, bestDelta = 0, extra = 0;
+    double bestPerRow = Ui::px(5);   // never stretch or shrink a row more than this
+    for (int i = 0; i < m_screenOrder.size(); ++i) {
+        const MapRowWidget *w = m_screenOrder.at(i);
+        extra += w->height() - qMax(rowH(), w->textHeight());   // added by an earlier fit: measure without it
+        const int bottom = w->mapTo(m_scroll->widget(), QPoint(0, w->height())).y() - extra;
+        const int delta = target - bottom;
+        const double perRow = qAbs(delta) / double(i + 1);
+        if (perRow <= bestPerRow) {
+            best = i;
+            bestDelta = delta;
+            bestPerRow = perRow;
+        }
+    }
+    // Whole pixels: every row gets the same share, and the first ones take the remainder.
+    const int n = best + 1;
+    int share = 0, rest = 0;
+    if (n > 0) {
+        share = bestDelta / n;
+        rest = bestDelta % n;
+    }
+    for (int i = 0; i < m_screenOrder.size(); ++i) {
+        const int one = i < qAbs(rest) ? (rest > 0 ? 1 : -1) : 0;
+        m_screenOrder.at(i)->setRowHeight(rowH() + share + one);
+    }
+    updateFold();
+}
+
+void EditorPage::updateFold()
+{
+    QWidget *view = m_scroll->viewport();
+    const QScrollBar *bar = m_scroll->verticalScrollBar();
+    // Not scrolled: the list ends the same distance from the buttons as it starts from the panel. As soon as it is
+    // scrolled, it runs right up to the buttons.
+    if (bar->maximum() > 0 && bar->value() == 0)
+        view->setMask(QRegion(0, 0, view->width(), view->height() - footAir()));
+    else
+        view->clearMask();
+}
+
 void EditorPage::showEvent(QShowEvent *ev)
 {
     QWidget::showEvent(ev);
     m_poll->start();
     syncNameWidth();   // now the style sheet is applied: the fonts (and so the widths) are the real ones
+    QTimer::singleShot(0, this, [this] { fitRows(); });
 }
 
 void EditorPage::resizeEvent(QResizeEvent *ev)

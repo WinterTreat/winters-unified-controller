@@ -1,5 +1,5 @@
-#include "ServiceController.h"
-#include "InputProbe.h"
+#include "core/ServiceController.h"
+#include "input/InputProbe.h"
 
 #include <QCoreApplication>
 #include <QDir>

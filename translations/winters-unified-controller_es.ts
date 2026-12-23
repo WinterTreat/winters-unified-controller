@@ -4,27 +4,27 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <location filename="../src/AboutDialog.cpp" line="17"/>
+        <location filename="../src/dialogs/AboutDialog.cpp" line="17"/>
         <source>About Winter&apos;s Unified Controller</source>
         <translation>Acerca de Winter&apos;s Unified Controller</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.cpp" line="36"/>
+        <location filename="../src/dialogs/AboutDialog.cpp" line="36"/>
         <source>Version %1</source>
         <translation>Versión %1</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.cpp" line="43"/>
+        <location filename="../src/dialogs/AboutDialog.cpp" line="43"/>
         <source>Merges several game controllers into one virtual controller, and lets you map keyboard shortcuts to controller combos.</source>
         <translation>Une varios mandos en un solo mando virtual y permite asignar atajos de teclado a combinaciones de botones del mando.</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.cpp" line="58"/>
+        <location filename="../src/dialogs/AboutDialog.cpp" line="58"/>
         <source>Built with Qt %1</source>
         <translation>Creado con Qt %1</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.cpp" line="64"/>
+        <location filename="../src/dialogs/AboutDialog.cpp" line="64"/>
         <source>Close</source>
         <translation>Cerrar</translation>
     </message>
@@ -32,37 +32,37 @@
 <context>
     <name>CaptureField</name>
     <message>
-        <location filename="../src/CaptureField.cpp" line="157"/>
+        <location filename="../src/widgets/CaptureField.cpp" line="157"/>
         <source>Waiting for input…</source>
         <translation>Esperando entrada…</translation>
     </message>
     <message>
-        <location filename="../src/CaptureField.cpp" line="177"/>
+        <location filename="../src/widgets/CaptureField.cpp" line="177"/>
         <source>Choose the controller first</source>
         <translation>Elige primero el mando</translation>
     </message>
     <message>
-        <location filename="../src/CaptureField.cpp" line="186"/>
+        <location filename="../src/widgets/CaptureField.cpp" line="186"/>
         <source>Stop the service first: it has taken this controller</source>
         <translation>Detén primero el servicio: tiene capturado este mando</translation>
     </message>
     <message>
-        <location filename="../src/CaptureField.cpp" line="188"/>
+        <location filename="../src/widgets/CaptureField.cpp" line="188"/>
         <source>No permission to read the controller</source>
         <translation>Sin permiso para leer el mando</translation>
     </message>
     <message>
-        <location filename="../src/CaptureField.cpp" line="190"/>
+        <location filename="../src/widgets/CaptureField.cpp" line="190"/>
         <source>Controller not found (is it connected?)</source>
         <translation>Mando no encontrado (¿está conectado?)</translation>
     </message>
     <message>
-        <location filename="../src/CaptureField.cpp" line="192"/>
+        <location filename="../src/widgets/CaptureField.cpp" line="192"/>
         <source>Service not running</source>
         <translation>El servicio no está en marcha</translation>
     </message>
     <message>
-        <location filename="../src/CaptureField.cpp" line="194"/>
+        <location filename="../src/widgets/CaptureField.cpp" line="194"/>
         <source>No controller input available</source>
         <translation>No hay entrada de mando disponible</translation>
     </message>
@@ -70,12 +70,12 @@
 <context>
     <name>ConfigStore</name>
     <message>
-        <location filename="../src/ConfigStore.cpp" line="253"/>
+        <location filename="../src/core/ConfigStore.cpp" line="253"/>
         <source>Could not write %1: %2</source>
         <translation>No se pudo escribir %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/ConfigStore.cpp" line="258"/>
+        <location filename="../src/core/ConfigStore.cpp" line="258"/>
         <source>Could not save %1: %2</source>
         <translation>No se pudo guardar %1: %2</translation>
     </message>
@@ -83,27 +83,27 @@
 <context>
     <name>DeviceCard</name>
     <message>
-        <location filename="../src/DeviceCard.cpp" line="107"/>
+        <location filename="../src/widgets/DeviceCard.cpp" line="107"/>
         <source>Edit</source>
         <translation>Editar</translation>
     </message>
     <message>
-        <location filename="../src/DeviceCard.cpp" line="109"/>
+        <location filename="../src/widgets/DeviceCard.cpp" line="109"/>
         <source>Delete</source>
         <translation>Eliminar</translation>
     </message>
     <message>
-        <location filename="../src/DeviceCard.cpp" line="111"/>
+        <location filename="../src/widgets/DeviceCard.cpp" line="111"/>
         <source>Enable / disable this controller</source>
         <translation>Activar / desactivar este mando</translation>
     </message>
     <message>
-        <location filename="../src/DeviceCard.cpp" line="146"/>
+        <location filename="../src/widgets/DeviceCard.cpp" line="146"/>
         <source>Captured by Winter&apos;s Unified Controller</source>
         <translation>Capturado por Winter&apos;s Unified Controller</translation>
     </message>
     <message>
-        <location filename="../src/DeviceCard.cpp" line="146"/>
+        <location filename="../src/widgets/DeviceCard.cpp" line="146"/>
         <source>Not captured</source>
         <translation>No capturado</translation>
     </message>
@@ -111,92 +111,92 @@
 <context>
     <name>EditorPage</name>
     <message>
-        <location filename="../src/EditorPage.cpp" line="137"/>
+        <location filename="../src/pages/EditorPage.cpp" line="137"/>
         <source>Back</source>
         <translation>Atrás</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="155"/>
+        <location filename="../src/pages/EditorPage.cpp" line="155"/>
         <source>Physical controller</source>
         <translation>Mando físico</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="165"/>
+        <location filename="../src/pages/EditorPage.cpp" line="165"/>
         <source>Pick a detected controller or type its exact name</source>
         <translation>Elige un mando detectado o escribe su nombre exacto</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="166"/>
+        <location filename="../src/pages/EditorPage.cpp" line="166"/>
         <source>The name must match exactly what the controller reports. Connected controllers are detected automatically.</source>
         <translation>El nombre debe coincidir exactamente con el que informa el mando. Los mandos conectados se detectan automáticamente.</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="173"/>
+        <location filename="../src/pages/EditorPage.cpp" line="173"/>
         <source>Refresh the list of connected controllers</source>
         <translation>Actualizar la lista de mandos conectados</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="231"/>
+        <location filename="../src/pages/EditorPage.cpp" line="231"/>
         <source>Other</source>
         <translation>Otros</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="255"/>
+        <location filename="../src/pages/EditorPage.cpp" line="255"/>
         <source>Standard mapping</source>
         <translation>Mapeo estándar</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="256"/>
+        <location filename="../src/pages/EditorPage.cpp" line="256"/>
         <source>Assigns every virtual control the physical control with the same name (1 to 1)</source>
         <translation>Asigna a cada control virtual el control físico con el mismo nombre (1 a 1)</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="257"/>
+        <location filename="../src/pages/EditorPage.cpp" line="257"/>
         <source>Clear all</source>
         <translation>Borrar todo</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="258"/>
+        <location filename="../src/pages/EditorPage.cpp" line="258"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="259"/>
+        <location filename="../src/pages/EditorPage.cpp" line="259"/>
         <source>Save</source>
         <translation>Guardar</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="298"/>
+        <location filename="../src/pages/EditorPage.cpp" line="298"/>
         <source>New controller</source>
         <translation>Nuevo mando</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="298"/>
+        <location filename="../src/pages/EditorPage.cpp" line="298"/>
         <source>Edit controller</source>
         <translation>Editar mando</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="363"/>
+        <location filename="../src/pages/EditorPage.cpp" line="363"/>
         <source>Could not start controller detection (SDL3): %1</source>
         <translation>No se pudo iniciar la detección de mandos (SDL3): %1</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="365"/>
+        <location filename="../src/pages/EditorPage.cpp" line="365"/>
         <source>No controllers detected</source>
         <translation>No se detectó ningún mando</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="367"/>
+        <location filename="../src/pages/EditorPage.cpp" line="367"/>
         <source>1 controller detected.</source>
         <translation>1 mando detectado.</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="368"/>
+        <location filename="../src/pages/EditorPage.cpp" line="368"/>
         <source>%1 controllers detected.</source>
         <translation>%1 mandos detectados.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/EditorPage.cpp" line="383"/>
+        <location filename="../src/pages/EditorPage.cpp" line="383"/>
         <source>This controller has %n extra mapping(s) that do not fit the virtual controller layout. They are kept as they are when you save.</source>
         <translation>
             <numerusform>Este mando tiene %n mapeo extra que no cabe en la disposición del mando virtual. Se conserva tal cual al guardar.</numerusform>
@@ -204,32 +204,32 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="395"/>
+        <location filename="../src/pages/EditorPage.cpp" line="395"/>
         <source>Cannot save</source>
         <translation>No se puede guardar</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="399"/>
+        <location filename="../src/pages/EditorPage.cpp" line="399"/>
         <source>Enter the controller name.</source>
         <translation>Escribe el nombre del mando.</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="401"/>
+        <location filename="../src/pages/EditorPage.cpp" line="401"/>
         <source>A controller named “%1” already exists.</source>
         <translation>Ya existe un mando llamado “%1”.</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="412"/>
+        <location filename="../src/pages/EditorPage.cpp" line="412"/>
         <source>“%1” (%2) is not a valid control. Assign it again by pressing it on the controller.</source>
         <translation>“%1” (%2) no es un control válido. Asígnalo de nuevo presionándolo en el mando.</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="417"/>
+        <location filename="../src/pages/EditorPage.cpp" line="417"/>
         <source>The same physical control (%1) is assigned to “%2” and to “%3”. Each physical control can only be used once.</source>
         <translation>El mismo control físico (%1) está asignado a “%2” y a “%3”. Cada control físico solo se puede usar una vez.</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="427"/>
+        <location filename="../src/pages/EditorPage.cpp" line="427"/>
         <source>The mapping is empty: assign at least one control.</source>
         <translation>El mapeo está vacío: asigna al menos un control.</translation>
     </message>
@@ -237,7 +237,7 @@
 <context>
     <name>I18n</name>
     <message>
-        <location filename="../src/I18n.cpp" line="17"/>
+        <location filename="../src/core/I18n.cpp" line="17"/>
         <source>English</source>
         <extracomment>Name of this language, written in this same language (e.g. &quot;Español&quot;). It is shown in the language list.</extracomment>
         <translation>Español</translation>
@@ -246,13 +246,13 @@
 <context>
     <name>LogWindow</name>
     <message>
-        <location filename="../src/LogWindow.cpp" line="52"/>
-        <location filename="../src/LogWindow.cpp" line="53"/>
+        <location filename="../src/dialogs/LogWindow.cpp" line="52"/>
+        <location filename="../src/dialogs/LogWindow.cpp" line="53"/>
         <source>Logs</source>
         <translation>Registros</translation>
     </message>
     <message>
-        <location filename="../src/LogWindow.cpp" line="54"/>
+        <location filename="../src/dialogs/LogWindow.cpp" line="54"/>
         <source>Clear</source>
         <translation>Borrar</translation>
     </message>
@@ -260,17 +260,17 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/MainWindow.cpp" line="64"/>
+        <location filename="../src/app/MainWindow.cpp" line="64"/>
         <source>Save error</source>
         <translation>Error al guardar</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="82"/>
+        <location filename="../src/app/MainWindow.cpp" line="82"/>
         <source>Service error</source>
         <translation>Error del servicio</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="83"/>
+        <location filename="../src/app/MainWindow.cpp" line="83"/>
         <source>The winters-unified-controller service could not be changed.
 
 %1</source>
@@ -279,121 +279,121 @@
 %1</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="84"/>
+        <location filename="../src/app/MainWindow.cpp" line="84"/>
         <source>(no output)</source>
         <translation>(sin salida)</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="177"/>
+        <location filename="../src/app/MainWindow.cpp" line="177"/>
         <source>Winter&apos;s Unified Controller</source>
         <translation>Winter&apos;s Unified Controller</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="190"/>
+        <location filename="../src/app/MainWindow.cpp" line="190"/>
         <source>Add controller</source>
         <translation>Agregar mando</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="194"/>
+        <location filename="../src/app/MainWindow.cpp" line="194"/>
         <source>Could not read controllers.json (%1). To avoid overwriting your file, changes are disabled until you fix it.</source>
         <translation>No se pudo leer controllers.json (%1). Para no sobrescribir tu archivo, los cambios están desactivados hasta que lo arregles.</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="219"/>
+        <location filename="../src/app/MainWindow.cpp" line="219"/>
         <source>No controllers yet.
 Press the + button to map your first controller.</source>
         <translation>Aún no hay mandos.
 Presiona el botón + para mapear tu primer mando.</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="224"/>
+        <location filename="../src/app/MainWindow.cpp" line="224"/>
         <source>Changes are saved instantly. Restart the service to apply them.</source>
         <translation>Los cambios se guardan al instante. Reinicia el servicio para aplicarlos.</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="258"/>
-        <location filename="../src/MainWindow.cpp" line="543"/>
+        <location filename="../src/app/MainWindow.cpp" line="258"/>
+        <location filename="../src/app/MainWindow.cpp" line="543"/>
         <source>Restart service</source>
         <translation>Reiniciar servicio</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="263"/>
-        <location filename="../src/MainWindow.cpp" line="520"/>
+        <location filename="../src/app/MainWindow.cpp" line="263"/>
+        <location filename="../src/app/MainWindow.cpp" line="520"/>
         <source>Start service</source>
         <translation>Iniciar servicio</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="267"/>
+        <location filename="../src/app/MainWindow.cpp" line="267"/>
         <source>Keyboard shortcuts</source>
         <translation>Atajos de teclado</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="271"/>
+        <location filename="../src/app/MainWindow.cpp" line="271"/>
         <source>Logs</source>
         <translation>Registros</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="279"/>
+        <location filename="../src/app/MainWindow.cpp" line="279"/>
         <source>Settings</source>
         <translation>Ajustes</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="464"/>
+        <location filename="../src/app/MainWindow.cpp" line="464"/>
         <source>Service not installed</source>
         <translation>Servicio no instalado</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="465"/>
+        <location filename="../src/app/MainWindow.cpp" line="465"/>
         <source>%1 is not installed. Run install.sh again to install it.</source>
         <translation>%1 no está instalado. Ejecuta install.sh de nuevo para instalarlo.</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="470"/>
+        <location filename="../src/app/MainWindow.cpp" line="470"/>
         <source>controllers.json not found</source>
         <translation>No se encontró controllers.json</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="471"/>
+        <location filename="../src/app/MainWindow.cpp" line="471"/>
         <source>%1 does not exist yet. Add a controller first so the file is created.</source>
         <translation>%1 aún no existe. Agrega primero un mando para que se cree el archivo.</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="482"/>
+        <location filename="../src/app/MainWindow.cpp" line="482"/>
         <source>Capture already running</source>
         <translation>La captura ya está en marcha</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="483"/>
+        <location filename="../src/app/MainWindow.cpp" line="483"/>
         <source>A winters-unified-controller.py is already running outside the service. Close it before starting the service from here.</source>
         <translation>Ya hay un winters-unified-controller.py en ejecución fuera del servicio. Ciérralo antes de iniciar el servicio desde aquí.</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="527"/>
+        <location filename="../src/app/MainWindow.cpp" line="527"/>
         <source>Stop service</source>
         <translation>Detener servicio</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="528"/>
+        <location filename="../src/app/MainWindow.cpp" line="528"/>
         <source>Starting…</source>
         <translation>Iniciando…</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="528"/>
+        <location filename="../src/app/MainWindow.cpp" line="528"/>
         <source>Stopping…</source>
         <translation>Deteniendo…</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="540"/>
+        <location filename="../src/app/MainWindow.cpp" line="540"/>
         <source>Restart service (changes pending)</source>
         <translation>Reiniciar servicio (cambios pendientes)</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="557"/>
+        <location filename="../src/app/MainWindow.cpp" line="557"/>
         <source>Delete controller</source>
         <translation>Eliminar mando</translation>
     </message>
     <message>
-        <location filename="../src/MainWindow.cpp" line="558"/>
+        <location filename="../src/app/MainWindow.cpp" line="558"/>
         <source>Delete “%1” and all its mapping?</source>
         <translation>¿Eliminar “%1” y todo su mapeo?</translation>
     </message>
@@ -401,17 +401,17 @@ Presiona el botón + para mapear tu primer mando.</translation>
 <context>
     <name>MapRowWidget</name>
     <message>
-        <location filename="../src/EditorPage.cpp" line="72"/>
+        <location filename="../src/pages/EditorPage.cpp" line="72"/>
         <source>Click and press the control</source>
         <translation>Haz clic y presiona el control</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="73"/>
+        <location filename="../src/pages/EditorPage.cpp" line="73"/>
         <source>Click, then press the button (or move the stick / trigger) of your physical controller that should act as “%1” (you have %2 seconds).</source>
         <translation>Haz clic y luego presiona el botón (o mueve el stick / gatillo) de tu mando físico que debe actuar como “%1” (tienes %2 segundos).</translation>
     </message>
     <message>
-        <location filename="../src/EditorPage.cpp" line="83"/>
+        <location filename="../src/pages/EditorPage.cpp" line="83"/>
         <source>Clear</source>
         <translation>Borrar</translation>
     </message>
@@ -439,115 +439,115 @@ Presiona el botón + para mapear tu primer mando.</translation>
         <translation>Se pausa si alguna está abierta. Sepáralas con comas.</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="70"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="70"/>
         <source>Back</source>
         <translation>Atrás</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="71"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="71"/>
         <source>Settings</source>
         <translation>Ajustes</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="108"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="108"/>
         <source>Virtual controller</source>
         <translation>Mando virtual</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="114"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="114"/>
         <source>Name</source>
         <translation>Nombre</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="163"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="163"/>
         <source>Language</source>
         <translation>Idioma</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="170"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="170"/>
         <source>System default</source>
         <translation>Predeterminado del sistema</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="185"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="185"/>
         <source>Application background</source>
         <translation>Fondo de la aplicación</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="192"/>
-        <location filename="../src/OptionsPage.cpp" line="232"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="192"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="232"/>
         <source>Color</source>
         <translation>Color</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="194"/>
-        <location filename="../src/OptionsPage.cpp" line="234"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="194"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="234"/>
         <source>Pick color…</source>
         <translation>Elegir color…</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="195"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="195"/>
         <source>Restore default color and opacity (%1, 100 %)</source>
         <translation>Restaurar el color y la opacidad predeterminados (%1, 100 %)</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="205"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="205"/>
         <source>Opacity</source>
         <translation>Opacidad</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="226"/>
-        <location filename="../src/OptionsPage.cpp" line="300"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="226"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="300"/>
         <source>Accent color</source>
         <translation>Color de acento</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="235"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="235"/>
         <source>Restore default accent color (%1)</source>
         <translation>Restaurar el color de acento predeterminado (%1)</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="250"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="250"/>
         <source>Controller icon</source>
         <translation>Icono del mando</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="258"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="258"/>
         <source>Choose icon…</source>
         <translation>Elegir icono…</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="259"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="259"/>
         <source>Restore default icon</source>
         <translation>Restaurar el icono predeterminado</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="280"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="280"/>
         <source>About</source>
         <translation>Acerca de</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="282"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="282"/>
         <source>About Winter&apos;s Unified Controller…</source>
         <translation>Acerca de Winter&apos;s Unified Controller…</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="293"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="293"/>
         <source>Background color</source>
         <translation>Color de fondo</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="361"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="361"/>
         <source>Choose controller icon</source>
         <translation>Elegir icono del mando</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="362"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="362"/>
         <source>SVG images (*.svg);;All files (*)</source>
         <translation>Imágenes SVG (*.svg);;Todos los archivos (*)</translation>
     </message>
     <message>
-        <location filename="../src/OptionsPage.cpp" line="366"/>
+        <location filename="../src/pages/OptionsPage.cpp" line="366"/>
         <source>Cannot use this icon</source>
         <translation>No se puede usar este icono</translation>
     </message>
@@ -555,72 +555,72 @@ Presiona el botón + para mapear tu primer mando.</translation>
 <context>
     <name>Profile</name>
     <message>
-        <location filename="../src/Profile.h" line="23"/>
+        <location filename="../src/core/Profile.h" line="23"/>
         <source>Left stick click (L3)</source>
         <translation>Clic del stick izquierdo (L3)</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="24"/>
+        <location filename="../src/core/Profile.h" line="24"/>
         <source>Right stick click (R3)</source>
         <translation>Clic del stick derecho (R3)</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="25"/>
+        <location filename="../src/core/Profile.h" line="25"/>
         <source>Left stick: left / right</source>
         <translation>Stick izquierdo: izquierda / derecha</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="26"/>
+        <location filename="../src/core/Profile.h" line="26"/>
         <source>Left stick: up / down</source>
         <translation>Stick izquierdo: arriba / abajo</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="27"/>
+        <location filename="../src/core/Profile.h" line="27"/>
         <source>Right stick: left / right</source>
         <translation>Stick derecho: izquierda / derecha</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="28"/>
+        <location filename="../src/core/Profile.h" line="28"/>
         <source>Right stick: up / down</source>
         <translation>Stick derecho: arriba / abajo</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="29"/>
+        <location filename="../src/core/Profile.h" line="29"/>
         <source>D-pad: Left/Right</source>
         <translation>Cruceta: Izquierda/Derecha</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="30"/>
+        <location filename="../src/core/Profile.h" line="30"/>
         <source>D-pad: Up/Down</source>
         <translation>Cruceta: Arriba/Abajo</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="45"/>
+        <location filename="../src/core/Profile.h" line="45"/>
         <source>Face buttons</source>
         <translation>Botones frontales</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="46"/>
+        <location filename="../src/core/Profile.h" line="46"/>
         <source>Center buttons</source>
         <translation>Botones centrales</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="47"/>
+        <location filename="../src/core/Profile.h" line="47"/>
         <source>D-pad</source>
         <translation>Cruceta</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="48"/>
+        <location filename="../src/core/Profile.h" line="48"/>
         <source>Bumpers and triggers</source>
         <translation>Bumpers y gatillos</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="49"/>
+        <location filename="../src/core/Profile.h" line="49"/>
         <source>Left Stick</source>
         <translation>Stick izquierdo</translation>
     </message>
     <message>
-        <location filename="../src/Profile.h" line="50"/>
+        <location filename="../src/core/Profile.h" line="50"/>
         <source>Right Stick</source>
         <translation>Stick derecho</translation>
     </message>
@@ -628,37 +628,37 @@ Presiona el botón + para mapear tu primer mando.</translation>
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="81"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="81"/>
         <source>Enter at least one controller control (e.g. LT + RT + START).</source>
         <translation>Escribe al menos un control del mando (p. ej. LT + RT + START).</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="84"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="84"/>
         <source>“%1” is not a control of the virtual controller. Use names like LT, RT, START or DPAD_LEFT.</source>
         <translation>“%1” no es un control del mando virtual. Usa nombres como LT, RT, START o DPAD_LEFT.</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="91"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="91"/>
         <source>Enter at least one key (e.g. META + W).</source>
         <translation>Escribe al menos una tecla (p. ej. META + W).</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="94"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="94"/>
         <source>“%1” is not a known key. Use names like META, CTRL, ALT, C, F5, ESC or the full KEY_* name.</source>
         <translation>“%1” no es una tecla conocida. Usa nombres como META, CTRL, ALT, C, F5, ESC o el nombre completo KEY_*.</translation>
     </message>
     <message>
-        <location filename="../src/Theme.cpp" line="130"/>
+        <location filename="../src/theme/Theme.cpp" line="130"/>
         <source>The file is too big for an icon (over 8 MB).</source>
         <translation>El archivo es demasiado grande para un icono (más de 8 MB).</translation>
     </message>
     <message>
-        <location filename="../src/Theme.cpp" line="133"/>
+        <location filename="../src/theme/Theme.cpp" line="133"/>
         <source>The file is not a valid SVG image.</source>
         <translation>El archivo no es una imagen SVG válida.</translation>
     </message>
     <message>
-        <location filename="../src/Theme.cpp" line="140"/>
+        <location filename="../src/theme/Theme.cpp" line="140"/>
         <source>Could not save a copy in the config folder (%1): %2</source>
         <translation>No se pudo guardar una copia en la carpeta de configuración (%1): %2</translation>
     </message>
@@ -666,54 +666,54 @@ Presiona el botón + para mapear tu primer mando.</translation>
 <context>
     <name>ServiceController</name>
     <message>
-        <location filename="../src/ServiceController.cpp" line="130"/>
+        <location filename="../src/core/ServiceController.cpp" line="130"/>
         <source>[gui] Setting up access to the service. Your password is asked only this once.</source>
         <translation>[gui] Configurando el acceso al servicio. La contraseña solo se te pedirá esta vez.</translation>
     </message>
     <message>
-        <location filename="../src/ServiceController.cpp" line="47"/>
-        <location filename="../src/ServiceController.cpp" line="74"/>
+        <location filename="../src/core/ServiceController.cpp" line="47"/>
+        <location filename="../src/core/ServiceController.cpp" line="74"/>
         <source>[gui] Authentication cancelled.</source>
         <translation>[gui] Autenticación cancelada.</translation>
     </message>
     <message>
-        <location filename="../src/ServiceController.cpp" line="50"/>
-        <location filename="../src/ServiceController.cpp" line="76"/>
+        <location filename="../src/core/ServiceController.cpp" line="50"/>
+        <location filename="../src/core/ServiceController.cpp" line="76"/>
         <source>The command failed (exit code %1).</source>
         <translation>El comando falló (código de salida %1).</translation>
     </message>
     <message>
-        <location filename="../src/ServiceController.cpp" line="64"/>
+        <location filename="../src/core/ServiceController.cpp" line="64"/>
         <source>[gui] Could not run %1: %2</source>
         <translation>[gui] No se pudo ejecutar %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/ServiceController.cpp" line="67"/>
+        <location filename="../src/core/ServiceController.cpp" line="67"/>
         <source>Could not run %1 (%2).</source>
         <translation>No se pudo ejecutar %1 (%2).</translation>
     </message>
     <message>
-        <location filename="../src/ServiceController.cpp" line="123"/>
+        <location filename="../src/core/ServiceController.cpp" line="123"/>
         <source>[gui] Stopping service…</source>
         <translation>[gui] Deteniendo el servicio…</translation>
     </message>
     <message>
-        <location filename="../src/ServiceController.cpp" line="174"/>
+        <location filename="../src/core/ServiceController.cpp" line="174"/>
         <source>[gui] Starting service…</source>
         <translation>[gui] Iniciando el servicio…</translation>
     </message>
     <message>
-        <location filename="../src/ServiceController.cpp" line="174"/>
+        <location filename="../src/core/ServiceController.cpp" line="174"/>
         <source>[gui] Restarting service…</source>
         <translation>[gui] Reiniciando el servicio…</translation>
     </message>
     <message>
-        <location filename="../src/ServiceController.cpp" line="217"/>
+        <location filename="../src/core/ServiceController.cpp" line="217"/>
         <source>[gui] Service is not running.</source>
         <translation>[gui] El servicio no está en marcha.</translation>
     </message>
     <message>
-        <location filename="../src/ServiceController.cpp" line="242"/>
+        <location filename="../src/core/ServiceController.cpp" line="242"/>
         <source>[gui] Your user may not be allowed to read the system journal, so logs and green icons might not show up. Add it to the &apos;systemd-journal&apos; group and log in again.</source>
         <translation>[gui] Es posible que tu usuario no pueda leer el journal del sistema, así que los registros y los iconos verdes podrían no aparecer. Agrégalo al grupo &apos;systemd-journal&apos; e inicia sesión de nuevo.</translation>
     </message>
@@ -721,47 +721,47 @@ Presiona el botón + para mapear tu primer mando.</translation>
 <context>
     <name>ShortcutRowWidget</name>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="121"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="121"/>
         <source>Combo</source>
         <translation>Combo</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="124"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="124"/>
         <source>Click and press controller buttons</source>
         <translation>Haz clic y presiona botones del mando</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="125"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="125"/>
         <source>Click, then hold the controls of the controller you want in the combo (you have %1 seconds). Release one of them to finish.</source>
         <translation>Haz clic y luego mantén presionados los controles del mando que quieras en el combo (tienes %1 segundos). Suelta uno de ellos para terminar.</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="132"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="132"/>
         <source>Enable / disable this shortcut</source>
         <translation>Activar / desactivar este atajo</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="134"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="134"/>
         <source>Keys</source>
         <translation>Teclas</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="137"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="137"/>
         <source>Click and press keyboard keys</source>
         <translation>Haz clic y presiona teclas del teclado</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="138"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="138"/>
         <source>Click, then hold the keys you want (you have %1 seconds). Release one of them to finish.</source>
         <translation>Haz clic y luego mantén presionadas las teclas que quieras (tienes %1 segundos). Suelta una de ellas para terminar.</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="178"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="178"/>
         <source>Discard</source>
         <translation>Descartar</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="187"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="187"/>
         <source>Delete shortcut</source>
         <translation>Eliminar atajo</translation>
     </message>
@@ -769,29 +769,29 @@ Presiona el botón + para mapear tu primer mando.</translation>
 <context>
     <name>ShortcutsPage</name>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="274"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="274"/>
         <source>Back</source>
         <translation>Atrás</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="275"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="275"/>
         <source>Keyboard shortcuts</source>
         <translation>Atajos de teclado</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="306"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="306"/>
         <source>No shortcuts yet.
 Press the + button to create the first one.</source>
         <translation>Aún no hay atajos.
 Presiona el botón + para crear el primero.</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="312"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="312"/>
         <source>Changes are saved instantly. Restart the service to apply them.</source>
         <translation>Los cambios se guardan al instante. Reinicia el servicio para aplicarlos.</translation>
     </message>
     <message>
-        <location filename="../src/ShortcutsPage.cpp" line="320"/>
+        <location filename="../src/pages/ShortcutsPage.cpp" line="320"/>
         <source>Add shortcut</source>
         <translation>Agregar atajo</translation>
     </message>

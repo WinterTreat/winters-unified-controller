@@ -1,5 +1,5 @@
-#include "I18n.h"
-#include "AppSettings.h"
+#include "core/I18n.h"
+#include "core/AppSettings.h"
 
 #include <QCoreApplication>
 #include <QDirIterator>

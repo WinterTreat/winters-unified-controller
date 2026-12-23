@@ -1,7 +1,7 @@
-#include "CaptureField.h"
-#include "ControllerMonitor.h"
-#include "KeyboardInhibitor.h"
-#include "Ui.h"
+#include "widgets/CaptureField.h"
+#include "input/ControllerMonitor.h"
+#include "input/KeyboardInhibitor.h"
+#include "theme/Ui.h"
 
 #include <QApplication>
 #include <QEvent>

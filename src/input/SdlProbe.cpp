@@ -1,5 +1,5 @@
-#include "SdlProbe.h"
-#include "InputProbe.h"
+#include "input/SdlProbe.h"
+#include "input/InputProbe.h"
 
 #include <QCoreApplication>
 #include <QFile>

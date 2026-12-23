@@ -1,7 +1,7 @@
-#include "LogWindow.h"
-#include "ScrollBar.h"
-#include "Theme.h"
-#include "Ui.h"
+#include "dialogs/LogWindow.h"
+#include "widgets/ScrollBar.h"
+#include "theme/Theme.h"
+#include "theme/Ui.h"
 
 #include <QFontDatabase>
 #include <QHBoxLayout>
