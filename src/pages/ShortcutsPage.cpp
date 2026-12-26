@@ -312,7 +312,7 @@ ShortcutsPage::ShortcutsPage(ConfigStore *store, Theme *theme, QWidget *parent)
     v->addWidget(m_empty, 1);
 
     // Footer: hint + add button
-    auto *foot = new QLabel(tr("Changes are saved instantly. Restart the service to apply them."));
+    auto *foot = new QLabel(tr("Changes are saved and applied automatically."));
     foot->setProperty("dim", true);
     foot->setWordWrap(true);
     m_addBtn = new SvgButton("add-controller.svg");

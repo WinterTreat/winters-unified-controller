@@ -182,7 +182,6 @@ void ServiceController::onShowFinished()
     const QString inv = v.value("InvocationID");
     if (m_sysState != Stopped && !inv.isEmpty() && inv != m_invocation) {
         attachJournal(inv);
-        emit invocationStarted();
     } else if (m_sysState == Stopped && prev != Stopped) {
         if (!m_paths.isEmpty()) {
             m_paths.clear();

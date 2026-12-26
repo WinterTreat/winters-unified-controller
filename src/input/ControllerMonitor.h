@@ -24,6 +24,9 @@ public:
     explicit ControllerMonitor(ConfigStore *store, QObject *parent = nullptr);
     ~ControllerMonitor() override;
 
+    // Name of an evdev code (type EV_KEY or EV_ABS) as written in a "mapping"; empty if the app does not use it.
+    static QString codeName(int type, int code);
+
     // Opens the devices that are available right now. Returns how many could be opened (0 = nothing to listen to).
     int start();
     // Opens only the physical controller called `deviceName` and reports its RAW controls (BTN_SOUTH, ABS_X...)

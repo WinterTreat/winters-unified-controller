@@ -6,7 +6,6 @@
 #include <QSaveFile>
 #include <QSet>
 
-#include <algorithm>
 
 static QJsonObject defaultRoot()
 {
@@ -93,21 +92,6 @@ QJsonObject ConfigStore::effectiveRoot() const
     root["devices"] = m_devices;
     if (m_hasShortcutsKey || !m_shortcuts.isEmpty()) root["shortcuts"] = m_shortcuts;
     return root;
-}
-
-QByteArray ConfigStore::fingerprint() const
-{
-    // The script looks the controllers up by name, so their order changes nothing: compare them sorted.
-    QJsonObject root = effectiveRoot();
-    QVector<QJsonObject> devices;
-    for (const QJsonValue &v : std::as_const(m_devices)) devices << v.toObject();
-    std::stable_sort(devices.begin(), devices.end(), [](const QJsonObject &a, const QJsonObject &b) {
-        return a.value("name").toString().toCaseFolded() < b.value("name").toString().toCaseFolded();
-    });
-    QJsonArray sorted;
-    for (const QJsonObject &d : std::as_const(devices)) sorted.append(d);
-    root["devices"] = sorted;
-    return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
 bool ConfigStore::setVirtualName(const QString &name)
@@ -274,7 +258,6 @@ bool ConfigStore::save()
         emit saveFailed(tr("Could not save %1: %2").arg(m_path, f.errorString()));
         return false;
     }
-    emit modified();
     return true;
 }
 

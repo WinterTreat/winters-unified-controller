@@ -37,6 +37,7 @@ qt_add_executable(winters-unified-controller-gui
   src/core/ServiceController.cpp src/core/ServiceController.h
   src/dialogs/LogWindow.cpp    src/dialogs/LogWindow.h
   src/input/SdlProbe.cpp     src/input/SdlProbe.h
+  src/input/AutoMap.cpp      src/input/AutoMap.h
   src/core/Profile.h
   resources/resources.qrc
 )

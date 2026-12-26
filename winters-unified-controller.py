@@ -10,22 +10,26 @@ When a controller listed in controllers.json is connected, its controls are
 translated to the virtual profile according to its "mapping", normalizing the
 ranges of the analog axes, and the physical controller gets locked.
 
-Virtual controller type ("virtual_type" in the JSON):
-  - "sinput" (default): a HID device created through /dev/uhid that speaks SInput
-    (https://docs.handheldlegend.com/s/sinput). SDL 3.4+ reads its gyro and
-    accelerometer and shows "virtual_name". It always uses the SInput USB IDs
-    2e8a:10c6 ("virtual_vendor"/"virtual_product" only affect the keyboard).
-  - "xbox": the previous uinput gamepad, without motion.
-Motion is forwarded from the physical controller's motion sensor device, if the
-kernel driver exposes one.
+The virtual controller is a uinput gamepad named "virtual_name", laid out like an Xbox one.
+Button names in the JSON are positions: BTN_NORTH is the top face button, BTN_WEST the left one.
 
 "mapping" format: {"physical_code": "virtual_code"}
   - button -> button
   - axis   -> axis    (normalized from the physical range to the virtual one)
   - button -> axis    (digital to analog trigger: pressed = maximum)
   - axis   -> button  (analog to digital trigger: pressed from 50 % onwards)
-  - "invert_axes": list of physical axes to invert.
+  - "invert_axes": list of physical axes to invert. A button mapped to a d-pad axis
+                   presses right / down, or left / up if it is listed here.
 Anything that is not in the mapping is discarded.
+
+Changes to controllers.json are applied while the program runs, without restarting it:
+  - A controller's mapping or enabled state (and "grab_physical" / "hide_physical"):
+    the affected physical controllers are released and taken again.
+  - Shortcuts, "analog_threshold", "tap_ms" and "pause_apps": applied without touching
+    the controllers.
+  - "virtual_name", "virtual_vendor" and "virtual_product": the virtual controller is removed and created
+    again, so games see it disconnect and reconnect.
+An invalid file is reported in the log and the previous settings stay in effect.
 
 Keyboard shortcuts ("shortcuts" in the JSON):
   - Each shortcut is {"combo": "LT + DPAD_UP", "keys": "META + C"}.
@@ -60,7 +64,6 @@ To see the codes of a physical controller: sudo evtest /dev/input/eventXX
 Usage:
     sudo pacman -S python-evdev
     sudo modprobe uinput
-    sudo modprobe uhid
     sudo python winters-unified-controller.py [path/to/controllers.json]
 
 The GUI runs this script as the systemd service winters-unified-controller.service
@@ -76,7 +79,7 @@ import json
 import os
 import re
 import signal
-import struct
+import stat
 import sys
 import time
 from pathlib import Path
@@ -299,6 +302,17 @@ class ShortcutEngine:
         elif etype == e.EV_ABS:
             self.axes[code] = value
 
+    def _complete(self):
+        """Indexes of the shortcuts whose combo is complete."""
+        active = {sp for sp in self.specs if self._active(sp)}
+        return {i for i, s in enumerate(self.shortcuts) if s.controls <= active}
+
+    def prime(self, state):
+        """Takes over the controller's current state: combos already held do not fire."""
+        for (etype, code), value in state.items():
+            self.update(etype, code, value)
+        self.on = self._complete()
+
     def _active(self, spec):
         if spec[0] == "key":
             return self.keys.get(spec[1], 0) == 1
@@ -311,8 +325,7 @@ class ShortcutEngine:
 
     def evaluate(self):
         """Called after every SYN_REPORT of the virtual controller."""
-        active = {sp for sp in self.specs if self._active(sp)}
-        now = {i for i, s in enumerate(self.shortcuts) if s.controls <= active}
+        now = self._complete()
         rising = now - self.on
         for i in rising:
             s = self.shortcuts[i]
@@ -335,6 +348,23 @@ class ShortcutEngine:
 
 # ------------------------------------------------------ virtual controller
 
+# Programs reading a gamepad expect the Xbox driver's codes, where the left button (X) is BTN_X and the top
+# one (Y) is BTN_Y. BTN_X has the same number as BTN_NORTH (and BTN_Y as BTN_WEST), so those two are swapped
+# on the way out. Everywhere else in this script the names mean positions.
+OUTPUT_CODES = {e.BTN_NORTH: e.BTN_WEST, e.BTN_WEST: e.BTN_NORTH}
+
+
+def set_shortcuts(pad, shortcuts, cfg):
+    """Replaces the shortcuts of a virtual controller without recreating it."""
+    if pad.engine:
+        pad.engine.close()      # releases any key it was holding
+        pad.engine = None
+    if shortcuts:
+        engine = ShortcutEngine(shortcuts, pad.abs, cfg)
+        engine.prime(pad.state)
+        pad.engine = engine
+
+
 class VirtualPad:
     """Single, persistent virtual controller with a fixed profile."""
 
@@ -356,10 +386,12 @@ class VirtualPad:
             version=1,
             bustype=e.BUS_USB,
         )
+        self.state = {}
         self.engine = ShortcutEngine(shortcuts, self.abs, cfg) if shortcuts else None
 
     def write(self, etype, code, value):
-        self.ui.write(etype, code, value)
+        self.state[(etype, code)] = value
+        self.ui.write(etype, OUTPUT_CODES.get(code, code) if etype == e.EV_KEY else code, value)
         if self.engine:
             self.engine.update(etype, code, value)
 
@@ -384,268 +416,6 @@ class VirtualPad:
         if self.engine:
             self.engine.close()
         self.ui.close()
-
-
-# ----------------------------------------------- SInput virtual controller (uhid)
-
-SINPUT_VENDOR, SINPUT_PRODUCT = 0x2E8A, 0x10C6
-
-# /dev/uhid event types (linux/uhid.h)
-UHID_DESTROY, UHID_OPEN, UHID_CLOSE, UHID_OUTPUT = 1, 4, 5, 6
-UHID_GET_REPORT, UHID_GET_REPORT_REPLY, UHID_CREATE2, UHID_INPUT2 = 9, 10, 11, 12
-UHID_SET_REPORT, UHID_SET_REPORT_REPLY = 13, 14
-UHID_EVENT_SIZE = 4380
-
-# Full scale of the raw IMU values we send (announced to SDL in the features reply)
-ACCEL_RANGE_G, GYRO_RANGE_DPS = 8, 2048
-REPORT_PERIOD_S = 0.004
-# At rest, lying flat: 1 g on the "up" axis (SDL frame: x right, y up, z towards the player)
-MOTION_REST = ((0.0, 1.0, 0.0), (0.0, 0.0, 0.0))     # (accel in g, gyro in deg/s)
-
-
-def _button_usages(*usages):
-    """One 1-bit button per usage; 0 = bit that evdev must ignore."""
-    out = bytearray()
-    for u in usages:
-        if u:
-            out += bytes([0x05, 0x09, 0x09, u, 0x95, 0x01, 0x81, 0x02])
-        else:
-            out += bytes([0x95, 0x01, 0x81, 0x03])
-    return bytes(out)
-
-
-# The HID descriptor is what the kernel uses to build the evdev gamepad (for programs
-# without SInput support). SDL ignores it and parses the raw 64-byte reports.
-SINPUT_DESCRIPTOR = b"".join((
-    bytes([0x05, 0x01, 0x09, 0x05, 0xA1, 0x01,              # Generic Desktop, Gamepad
-           0x85, 0x01,                                      # report 1: input
-           0x06, 0x00, 0xFF, 0x09, 0x01, 0x75, 0x08, 0x95, 0x02, 0x81, 0x03,  # power
-           0x15, 0x00, 0x25, 0x01, 0x75, 0x01]),
-    # byte 3: east, south, north, west, d-pad x4 (kernel reads the hat below instead)
-    _button_usages(2, 1, 4, 5, 0, 0, 0, 0),
-    # byte 4: L3, R3, LB, RB, digital triggers and paddles (unused)
-    _button_usages(14, 15, 7, 8, 0, 0, 0, 0),
-    # byte 5: start, back, guide
-    _button_usages(12, 11, 13, 0, 0, 0, 0, 0),
-    _button_usages(0, 0, 0, 0, 0, 0, 0, 0),                 # byte 6
-    bytes([0x05, 0x01, 0x16, 0x00, 0x80, 0x26, 0xFF, 0x7F, 0x75, 0x10, 0x95, 0x06,
-           0x09, 0x30, 0x09, 0x31, 0x09, 0x33, 0x09, 0x34,  # X Y Rx Ry
-           0x09, 0x32, 0x09, 0x35, 0x81, 0x02,              # Z Rz (triggers)
-           0x06, 0x00, 0xFF, 0x09, 0x02, 0x75, 0x08, 0x95, 0x1C, 0x81, 0x03,  # IMU, touch
-           0x05, 0x01, 0x09, 0x39, 0x15, 0x00, 0x25, 0x07, 0x75, 0x04, 0x95, 0x01,
-           0x81, 0x42,                                      # byte 47: hat switch
-           0x81, 0x03,
-           0x06, 0x00, 0xFF, 0x09, 0x03, 0x75, 0x08, 0x95, 0x10, 0x81, 0x03,
-           0xC0,
-           0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01,        # vendor: SInput commands
-           0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08,
-           0x85, 0x02, 0x09, 0x02, 0x95, 0x3F, 0x81, 0x02,  # report 2: replies
-           0x85, 0x03, 0x09, 0x03, 0x95, 0x2F, 0x91, 0x02,  # report 3: commands
-           0xC0]),
-))
-
-# virtual button -> (byte of the report, mask)
-SINPUT_BUTTONS = {
-    "BTN_EAST": (3, 0x01), "BTN_SOUTH": (3, 0x02), "BTN_NORTH": (3, 0x04), "BTN_WEST": (3, 0x08),
-    "BTN_THUMBL": (4, 0x01), "BTN_THUMBR": (4, 0x02), "BTN_TL": (4, 0x04), "BTN_TR": (4, 0x08),
-    "BTN_START": (5, 0x01), "BTN_SELECT": (5, 0x02), "BTN_MODE": (5, 0x04),
-}
-# hat switch value by (x, y); 8 = centered
-HAT = {(0, -1): 0, (1, -1): 1, (1, 0): 2, (1, 1): 3, (0, 1): 4,
-       (-1, 1): 5, (-1, 0): 6, (-1, -1): 7, (0, 0): 8}
-
-
-def _s16(value):
-    return max(-32768, min(32767, round(value)))
-
-
-def sinput_features():
-    """Reply to the FEATURES command: tells SDL what this controller has."""
-    data = struct.pack("<HBBBBHHH", 1,
-                       0xFC,            # accel, gyro, two sticks, two analog triggers
-                       0,               # no touchpad / RGB
-                       1,               # SDL_GAMEPAD_TYPE_STANDARD
-                       1 << 5,          # ABXY face buttons
-                       int(REPORT_PERIOD_S * 1e6), ACCEL_RANGE_G, GYRO_RANGE_DPS)
-    data += bytes([0xFF, 0x0F, 0x07, 0x00, 0, 0])   # button masks, no touchpads
-    data += bytes([0x02, 0x57, 0x55, 0x43, 0x00, 0x01])   # serial (MAC-like)
-    return (bytes([0x02, 0x02]) + data).ljust(64, b"\0")
-
-
-def sinput_report(state, motion, timestamp_us):
-    """64-byte input report from the virtual state {(type, code): value}."""
-    r = bytearray(64)
-    r[0] = 0x01
-    r[1], r[2] = 0, 0                   # battery unknown (SDL then reports nothing about it)
-    for name, (byte, mask) in SINPUT_BUTTONS.items():
-        if state.get(resolve(name)):
-            r[byte] |= mask
-
-    def axis(name):
-        return state.get(resolve(name), 0)
-
-    hx, hy = axis("ABS_HAT0X"), axis("ABS_HAT0Y")
-    for pressed, mask in ((hy < 0, 0x10), (hy > 0, 0x20), (hx < 0, 0x40), (hx > 0, 0x80)):
-        if pressed:
-            r[3] |= mask
-    triggers = [axis(n) * 257 - 32768 for n in ("ABS_Z", "ABS_RZ")]     # 0..255 -> s16
-    struct.pack_into("<6h", r, 7, *(_s16(v) for v in
-                     (axis("ABS_X"), axis("ABS_Y"), axis("ABS_RX"), axis("ABS_RY"), *triggers)))
-    accel, gyro = motion
-    # SDL decodes SInput as: sdl = (-raw_x, raw_z, -raw_y)
-    for offset, (x, y, z), full in ((23, accel, ACCEL_RANGE_G), (29, gyro, GYRO_RANGE_DPS)):
-        scale = 32768 / full
-        struct.pack_into("<3h", r, offset, _s16(-x * scale), _s16(-z * scale), _s16(y * scale))
-    struct.pack_into("<I", r, 19, timestamp_us & 0xFFFFFFFF)
-    r[47] = HAT[(hx, hy)]
-    return bytes(r)
-
-
-class SInputPad:
-    """Same interface as VirtualPad, backed by a uhid device. Needs a running asyncio loop."""
-
-    def __init__(self, cfg, shortcuts):
-        self.keys = {resolve(n)[1] for n in PROFILE_BUTTONS}
-        self.abs = {resolve(n)[1]: (mn, mx) for n, (mn, mx, _, _) in PROFILE_AXES.items()}
-        self.state = {}
-        self.motion = MOTION_REST
-        self.motion_owner = None     # physical controller whose motion is being forwarded
-        self.opened = False
-        self.timer = None
-        self.loop = asyncio.get_running_loop()
-        self.fd = os.open("/dev/uhid", os.O_RDWR | os.O_NONBLOCK)
-
-        name = cfg["virtual_name"].encode()[:127].decode(errors="ignore").encode()
-        self._send(UHID_CREATE2, struct.pack(
-            "<128s64s64sHHIIII", name, b"winters-unified-controller", b"",
-            len(SINPUT_DESCRIPTOR), e.BUS_USB, SINPUT_VENDOR, SINPUT_PRODUCT, 1, 0)
-            + SINPUT_DESCRIPTOR)
-        self.loop.add_reader(self.fd, self._on_readable)
-        self.engine = ShortcutEngine(shortcuts, self.abs, cfg) if shortcuts else None
-
-    def _send(self, kind, payload=b""):
-        try:
-            os.write(self.fd, struct.pack("<I", kind) + payload)
-        except BlockingIOError:
-            pass
-
-    def _input(self, report):
-        self._send(UHID_INPUT2, struct.pack("<H", len(report)) + report)
-
-    def _send_state(self):
-        self._input(sinput_report(self.state, self.motion, time.monotonic_ns() // 1000))
-
-    def _stream(self):
-        """Motion needs a steady flow of reports while somebody has the device open."""
-        self._send_state()
-        self.timer = self.loop.call_later(REPORT_PERIOD_S, self._stream)
-
-    def _stop_stream(self):
-        if self.timer:
-            self.timer.cancel()
-            self.timer = None
-
-    def _on_readable(self):
-        try:
-            ev = os.read(self.fd, UHID_EVENT_SIZE).ljust(UHID_EVENT_SIZE, b"\0")
-        except BlockingIOError:
-            return
-        kind = struct.unpack_from("<I", ev)[0]
-        if kind == UHID_OPEN and not self.opened:
-            self.opened = True
-            self._stream()
-        elif kind == UHID_CLOSE:
-            self.opened = False
-            self._stop_stream()
-        elif kind == UHID_OUTPUT:
-            data = ev[4:4 + 4096]
-            if data[0] == 0x03 and data[1] == 0x02:     # FEATURES command
-                self._input(sinput_features())
-        elif kind == UHID_GET_REPORT:
-            rid = struct.unpack_from("<I", ev, 4)[0]
-            self._send(UHID_GET_REPORT_REPLY, struct.pack("<IHH", rid, 5, 0))   # EIO
-        elif kind == UHID_SET_REPORT:
-            rid = struct.unpack_from("<I", ev, 4)[0]
-            self._send(UHID_SET_REPORT_REPLY, struct.pack("<IH", rid, 0))
-
-    def write(self, etype, code, value):
-        self.state[(etype, code)] = value
-        if self.engine:
-            self.engine.update(etype, code, value)
-
-    def syn(self):
-        self._send_state()
-        if self.engine:
-            self.engine.evaluate()
-
-    def reset(self):
-        try:
-            self.motion, self.motion_owner = MOTION_REST, None
-            for code in self.keys:
-                self.write(e.EV_KEY, code, 0)
-            for code in self.abs:
-                self.write(e.EV_ABS, code, 0)
-            self.syn()
-        except OSError:
-            pass
-
-    def close(self):
-        self._stop_stream()
-        if self.engine:
-            self.engine.close()
-        self.loop.remove_reader(self.fd)
-        try:
-            self._send(UHID_DESTROY)
-        finally:
-            os.close(self.fd)
-
-
-# ------------------------------------------------------------------ motion
-
-def motion_node(event_path):
-    """evdev node of the motion sensors that belong to the same HID device, or None."""
-    hid = Path("/sys/class/input") / os.path.basename(event_path) / "device" / "device"
-    for node in sorted(hid.glob("input/input*/event*")):
-        try:
-            props = int((node.parent / "properties").read_text().split()[-1], 16)
-        except (OSError, ValueError, IndexError):
-            continue
-        if props & (1 << e.INPUT_PROP_ACCELEROMETER):
-            return f"/dev/input/{node.name}"
-    return None
-
-
-class Motion:
-    """Reads a physical motion sensor device and converts it to g and deg/s in SDL's frame."""
-
-    def __init__(self, dev):
-        self.dev = dev
-        self.nintendo = dev.info.vendor == 0x057E
-        axes = dict(dev.capabilities().get(e.EV_ABS, []))
-        self.res = {c: info.resolution for c, info in axes.items() if info.resolution}
-        self.value = {c: info.value for c, info in axes.items()}
-
-    def _vector(self, codes):
-        x, y, z = (self.value.get(c, 0) / self.res.get(c, 1) for c in codes)
-        # hid-nintendo: x forward, y left, z up. hid-playstation is already in SDL's frame.
-        return (-y, z, -x) if self.nintendo else (x, y, z)
-
-    def sample(self):
-        return (self._vector((e.ABS_X, e.ABS_Y, e.ABS_Z)),
-                self._vector((e.ABS_RX, e.ABS_RY, e.ABS_RZ)))
-
-    async def run(self, virt, owner):
-        try:
-            async for ev in self.dev.async_read_loop():
-                if ev.type == e.EV_ABS:
-                    self.value[ev.code] = ev.value
-                elif ev.type == e.EV_SYN and ev.code == e.SYN_REPORT:
-                    if virt.motion_owner is None:
-                        virt.motion_owner = owner
-                    if virt.motion_owner == owner:
-                        virt.motion = self.sample()
-        except OSError:
-            pass  # controller unplugged
 
 
 # ------------------------------------------------------------------ mapping
@@ -689,6 +459,7 @@ class Mapper:
         if missing:
             log(f"[i] {dev.name} does not have: {', '.join(missing)} (ignored)")
         self.pressed = {}   # axis->button state, to send only changes
+        self.hat_held = {}  # d-pad axis -> {physical button held: direction}
 
     def translate(self, ev):
         """Returns [(type, code, value)] for the virtual controller."""
@@ -700,6 +471,13 @@ class Mapper:
         if ev.type == e.EV_KEY:
             if dtype == e.EV_KEY:                              # button -> button
                 return ((dtype, dcode, 1 if ev.value else 0),)
+            if dcode in (e.ABS_HAT0X, e.ABS_HAT0Y):            # button -> one side of the d-pad
+                held = self.hat_held.setdefault(dcode, {})
+                if ev.value:
+                    held[ev.code] = -1 if (ev.type, ev.code) in self.invert else 1
+                else:
+                    held.pop(ev.code, None)
+                return ((dtype, dcode, max(-1, min(1, sum(held.values())))),)
             dmin, dmax = self.virt.abs[dcode]                  # button -> axis
             return ((dtype, dcode, dmax if ev.value else dmin),)
 
@@ -733,8 +511,6 @@ def supports(dev, spec):
 
 async def run_device(path, spec, cfg, virt, active):
     dev = None
-    imu = None
-    imu_task = None
     hidden = {}
     try:
         dev = InputDevice(path)
@@ -745,34 +521,14 @@ async def run_device(path, spec, cfg, virt, active):
 
         log(f"[+] {dev.name} ({path}) -> {cfg['virtual_name']}")
 
-        nodes = physical_nodes(path)
-        imu_path = motion_node(path) if isinstance(virt, SInputPad) else None
-        if imu_path:
-            try:
-                imu = InputDevice(imu_path)
-                if cfg.get("grab_physical", True):
-                    imu.grab()
-                nodes += physical_nodes(imu_path)
-                imu_task = asyncio.create_task(Motion(imu).run(virt, path))
-                log(f"    motion: {imu.name} ({imu_path})")
-            except OSError as exc:
-                log(f"[!] Motion sensors of {dev.name} not available: {exc}")
-
         if cfg.get("hide_physical", True):
-            hidden = hide_nodes(dict.fromkeys(nodes))   # without duplicates
+            hidden = hide_nodes(dict.fromkeys(physical_nodes(path)))   # without duplicates
 
         async for ev in dev.async_read_loop():
             if ev.type == e.EV_SYN:
                 if ev.code == e.SYN_REPORT:
                     virt.syn()
             else:
-                # The last controller with a button (or d-pad) press owns the motion. Sticks and
-                # triggers do not count: a drifting stick would steal it.
-                pressed = ev.value and (ev.type == e.EV_KEY or
-                                        (ev.type == e.EV_ABS and ev.code in (e.ABS_HAT0X, e.ABS_HAT0Y)))
-                if pressed and isinstance(virt, SInputPad) and virt.motion_owner != path:
-                    virt.motion_owner = path
-                    virt.motion = MOTION_REST    # stays like this if it has no sensors
                 for t, c, v in mapper.translate(ev):
                     virt.write(t, c, v)
     except OSError:
@@ -782,17 +538,7 @@ async def run_device(path, spec, cfg, virt, active):
     except Exception as exc:
         log(f"[!] Error with {path}: {exc}")
     finally:
-        if imu_task:
-            imu_task.cancel()
         restore_nodes(hidden)
-        if imu is not None:
-            try:
-                imu.ungrab()
-            except OSError:
-                pass
-            imu.close()
-        if getattr(virt, "motion_owner", None) == path:
-            virt.motion, virt.motion_owner = MOTION_REST, None
         if dev is not None:
             try:
                 dev.ungrab()
@@ -843,14 +589,103 @@ def running_apps(wanted):
     return found
 
 
-async def scan_loop(cfg, specs, shortcuts):
-    kind = cfg.get("virtual_type", "sinput")
-    pad_class = VirtualPad if kind == "xbox" else SInputPad
-    watched = {str(a).strip().casefold() for a in cfg.get("pause_apps") or [] if str(a).strip()}
+# While the app's editor is open it writes the name of the controller being edited to this file (next to the
+# config) and keeps touching it. That controller is let go of so the app can read it.
+EDITING_PATH = CONFIG_PATH.with_name(".editing")
+EDITING_TTL_S = 5      # an older file is a leftover (the app crashed): ignored
+
+
+def edited_controller():
+    """Name (casefolded) of the controller the app is editing, or None."""
+    try:
+        # The script runs as root and the file is the user's: no links, pipes or large reads.
+        fd = os.open(EDITING_PATH, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or abs(time.time() - info.st_mtime) > EDITING_TTL_S:
+            return None
+        return os.read(fd, 1024).decode(errors="ignore").strip().casefold() or None
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
+
+
+# How long controllers.json must stay unchanged before it is applied: the app saves while the user types.
+RELOAD_QUIET_S = 0.5
+
+
+class Settings:
+    """controllers.json, parsed and validated as a whole. Raises if the script cannot run with it."""
+
+    def __init__(self, data):
+        cfg = json.loads(data.decode())
+        self.cfg = cfg
+        enabled = [d for d in cfg["devices"] if d.get("enabled", True)]
+        self.specs = {d["name"].casefold(): DeviceSpec(d) for d in enabled}
+        self.devices = {d["name"].casefold(): d for d in enabled}   # as written, to detect changes
+        active = [d for d in cfg.get("shortcuts", []) if d.get("enabled", True)]
+        self.shortcuts = [Shortcut(d) for d in active]
+        self.watched = {str(a).strip().casefold() for a in cfg.get("pause_apps") or [] if str(a).strip()}
+
+        name = cfg["virtual_name"]
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("'virtual_name' must be a non-empty text")
+        ids = (int(str(cfg.get("virtual_vendor", "0x1209")), 0), int(str(cfg.get("virtual_product", "0x0001")), 0))
+        if not (0 <= ids[0] <= 0xFFFF and 0 <= ids[1] < 0xFFFF):
+            raise ValueError("'virtual_vendor' / 'virtual_product' out of range")
+        for key, default in (("scan_interval", 1.0), ("analog_threshold", 0.5), ("tap_ms", 30)):
+            if not isinstance(cfg.get(key, default), (int, float)):
+                raise ValueError(f"'{key}' must be a number")
+
+        # What each kind of change affects.
+        self.identity = (name, ids)          # the virtual controller itself
+        self.locking = (cfg.get("grab_physical", True), cfg.get("hide_physical", True))
+        self.keyboard = (active, cfg.get("analog_threshold", 0.5), cfg.get("tap_ms", 30),
+                         cfg.get("keyboard_name"), ids)
+
+
+class ConfigWatcher:
+    """Notices changes in controllers.json."""
+
+    def __init__(self, path, data):
+        self.path = path
+        self.seen = data        # content already dealt with
+        self.pending = None     # new content, waiting to stay unchanged
+        self.since = 0.0
+
+    def poll(self, now=False):
+        """Returns the new Settings once the file has changed, else None. now=True does not
+        wait for the file to stay unchanged."""
+        try:
+            data = self.path.read_bytes()
+        except OSError:
+            return None
+        if data == self.seen:
+            self.pending = None
+            return None
+        if data != self.pending:
+            self.pending, self.since = data, time.monotonic()
+        if not now and time.monotonic() - self.since < RELOAD_QUIET_S:
+            return None
+        self.seen, self.pending = data, None
+        try:
+            return Settings(data)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            log(f"[!] Error in {self.path.name}, keeping the previous settings: {exc}")
+            return None
+
+
+async def scan_loop(settings, watcher):
     virt = None      # None while paused
 
     active = {}      # path -> task of the controller in use
     ignored = set()  # paths already inspected that we are not interested in
+    names = {}       # path -> name (casefolded) of the controller in use
+    editing = None   # controller released because the app is editing it
+    update = None    # new Settings not applied yet
 
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
@@ -860,34 +695,84 @@ async def scan_loop(cfg, specs, shortcuts):
     if ARGS.exit_on_stdin_close:
         watch_stdin(loop, stop)
 
-    async def release():
-        """Lets go of the physical controllers and removes the virtual one."""
-        nonlocal virt
-        tasks = list(active.values())
+    async def drop(wanted_names):
+        """Lets go of the controllers with these names. Returns whether any was in use."""
+        paths = [p for p in active if names.get(p) in wanted_names]
+        tasks = [active[p] for p in paths]
         for t in tasks:
             t.cancel()          # their cleanup restores the permissions
         await asyncio.gather(*tasks, return_exceptions=True)
-        active.clear()
+        for p in paths:
+            active.pop(p, None)   # a task cancelled before it started has no cleanup
+        return bool(paths)
+
+    async def release():
+        """Lets go of the physical controllers and removes the virtual one."""
+        nonlocal virt
+        await drop(set(names.values()))
         ignored.clear()         # inspect every device again afterwards
         if virt is not None:
             virt.close()
             virt = None
 
+    async def apply(new):
+        """Switches to new settings, touching only what they change."""
+        nonlocal settings
+        old, settings = settings, new
+        if new.identity != old.identity:
+            if virt is not None:
+                log("[*] The virtual controller changed: creating it again.")
+            await release()                 # the loop creates it again
+        else:
+            if new.locking != old.locking:
+                changed = set(old.devices)
+            else:
+                changed = {n for n in old.devices.keys() | new.devices.keys()
+                           if old.devices.get(n) != new.devices.get(n)}
+            if await drop(changed) and virt is not None:
+                virt.reset()                # nothing the released controllers held stays pressed
+            if virt is not None and new.keyboard != old.keyboard:
+                set_shortcuts(virt, new.shortcuts, new.cfg)
+            ignored.clear()
+        log(f"[*] Changes in {CONFIG_PATH.name} applied ({len(new.shortcuts)} active shortcuts).")
+
+    async def wait():
+        """Waits until the next scan, or less if there is something new to apply."""
+        nonlocal update
+        deadline = loop.time() + settings.cfg.get("scan_interval", 1.0)
+        while not stop.is_set() and loop.time() < deadline and edited_controller() == editing:
+            update = watcher.poll()
+            if update:
+                return
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=0.2)
+            except asyncio.TimeoutError:
+                pass
+
     while not stop.is_set():
-        running = running_apps(watched) if watched else set()
+        wanted = edited_controller()
+        # When the editor lets go of a controller, what it saved must be in place before taking it again.
+        if editing is not None and wanted != editing:
+            update = watcher.poll(now=True) or update
+        if update:
+            await apply(update)
+            update = None
+        if wanted != editing:
+            editing = wanted
+            await drop({editing})
+
+        running = running_apps(settings.watched) if settings.watched else set()
         if running:
             if virt is not None:
                 log(f"[*] Paused: {', '.join(sorted(running))} is running.")
                 await release()
-            try:
-                await asyncio.wait_for(stop.wait(), timeout=cfg.get("scan_interval", 1.0))
-            except asyncio.TimeoutError:
-                pass
+            await wait()
             continue
 
         if virt is None:
-            virt = pad_class(cfg, shortcuts)
-            log(f"[*] '{cfg['virtual_name']}' created ({kind}, {len(shortcuts)} active shortcuts).")
+            virt = VirtualPad(settings.cfg, settings.shortcuts)
+            log(f"[*] '{settings.cfg['virtual_name']}' created ("
+                f"{len(settings.shortcuts)} active shortcuts).")
 
         current = set(evdev.list_devices())
         ignored &= current   # forget the ones that disappeared (numbers get reused)
@@ -901,18 +786,19 @@ async def scan_loop(cfg, specs, shortcuts):
                 continue
             except OSError:
                 continue   # it disappeared in the meantime; retry later
-            spec = specs.get(dev.name.casefold())
-            usable = spec is not None and dev.name != cfg["virtual_name"] and supports(dev, spec)
+            if dev.name.casefold() == editing:
+                dev.close()
+                continue
+            spec = settings.specs.get(dev.name.casefold())
+            usable = spec is not None and dev.name != settings.cfg["virtual_name"] and supports(dev, spec)
             dev.close()
             if usable:
-                active[path] = asyncio.create_task(run_device(path, spec, cfg, virt, active))
+                names[path] = dev.name.casefold()
+                active[path] = asyncio.create_task(run_device(path, spec, settings.cfg, virt, active))
             else:
                 ignored.add(path)
 
-        try:
-            await asyncio.wait_for(stop.wait(), timeout=cfg.get("scan_interval", 1.0))
-        except asyncio.TimeoutError:
-            pass
+        await wait()
 
     # Clean exit: cancel the tasks so that they restore the permissions
     log("Exiting and restoring permissions...")
@@ -920,26 +806,21 @@ async def scan_loop(cfg, specs, shortcuts):
 
 
 def main():
-    cfg = json.loads(CONFIG_PATH.read_text())
     log(f"Config: {CONFIG_PATH}")
+    data = CONFIG_PATH.read_bytes()
     try:
-        specs = {
-            d["name"].casefold(): DeviceSpec(d)
-            for d in cfg["devices"]
-            if d.get("enabled", True)
-        }
-        shortcuts = [Shortcut(d) for d in cfg.get("shortcuts", []) if d.get("enabled", True)]
-    except (ValueError, KeyError) as exc:
+        settings = Settings(data)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
         log(f"[!] Error in {CONFIG_PATH.name}: {exc}")
         sys.exit(1)
 
     try:
-        asyncio.run(scan_loop(cfg, specs, shortcuts))
+        asyncio.run(scan_loop(settings, ConfigWatcher(CONFIG_PATH, data)))
     except PermissionError:
-        log("No permission for /dev/uinput, /dev/uhid or /dev/input/*. Run with sudo.")
+        log("No permission for /dev/uinput or /dev/input/*. Run with sudo.")
         sys.exit(1)
     except FileNotFoundError as exc:
-        log(f"[!] {exc} (is the uhid module loaded? sudo modprobe uhid)")
+        log(f"[!] {exc} (is the uinput module loaded? sudo modprobe uinput)")
         sys.exit(1)
 
 

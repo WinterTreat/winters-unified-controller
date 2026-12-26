@@ -15,11 +15,12 @@
 #include <QAbstractItemView>
 #include <QComboBox>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -29,6 +30,7 @@
 #include <QScrollBar>
 #include <QSet>
 #include <QStyledItemDelegate>
+#include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -42,6 +44,10 @@ static int listAir() { return Ui::px(12); }     // air above / below the list at
 // Air below the list. A little more than above: the group title carries its own inner margin, and this makes both look equal.
 static int footAir() { return listAir() + Ui::px(2); }
 static int barGap() { return Ui::px(12); }       // standard space between the content and the scroll bar
+
+// A d-pad made of buttons needs two of them in one row, written "up / down" (or "left / right"): the first one
+// pushes the axis to the negative side.
+static bool isHat(const QString &dst) { return dst == "ABS_HAT0X" || dst == "ABS_HAT0Y"; }
 
 static QLabel *dimLabel(const QString &text, QWidget *parent = nullptr)
 {
@@ -142,7 +148,9 @@ void MapRowWidget::setBinding(const QString &src, bool invert)
 {
     m_src->setValue(src);
     m_src->setInvalid(false);
-    m_keptInvert = invert && src.trimmed().toUpper().startsWith("ABS_");   // a stale flag never outlives its axis
+    const QString code = src.trimmed().toUpper();
+    // A button on a d-pad row keeps the flag too: it is what says "left / up".
+    m_keptInvert = invert && (code.startsWith("ABS_") || (isHat(m_dst) && !code.contains('/')));   // a stale flag never outlives its axis
 }
 
 void MapRowWidget::setInvalid(bool on) { m_src->setInvalid(on); }
@@ -187,11 +195,12 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     pv->addWidget(h2);
     auto *nameRow = new QHBoxLayout;
     m_name = new ThemedComboBox;
-    m_name->setEditable(true);
-    m_name->setInsertPolicy(QComboBox::NoInsert);
-    m_name->lineEdit()->setPlaceholderText(tr("Pick a detected controller or type its exact name"));
-    m_name->setToolTip(tr("The name must match exactly what the controller reports. "
-                          "Connected controllers are detected automatically."));
+    // A plain drop-down, like the language one: the name can only be picked, never typed.
+    static_cast<ThemedComboBox *>(m_name)->setWheelEnabled(false);
+    m_name->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    m_name->setMinimumContentsLength(8);
+    m_name->setPlaceholderText(tr("Select a detected controller"));
+    m_name->setToolTip(tr("Connected controllers are detected automatically."));
     // Refresh: looks for connected controllers again and updates the list (without opening it).
     auto *refresh = m_refresh = new SvgButton("restart.svg");
     const int fieldH = m_name->sizeHint().height();   // provisional: syncNameWidth() sets the real one once styled
@@ -207,6 +216,11 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     pv->addLayout(nameRow);
     m_detectInfo = dimLabel({});
     pv->addWidget(m_detectInfo);
+    m_autoInfo = dimLabel({});
+    m_autoInfo->hide();
+    pv->addWidget(m_autoInfo);
+    // Only a choice made by the user: loading a saved controller sets the list from code and keeps its mapping.
+    connect(m_name, &QComboBox::activated, this, &EditorPage::pickController);
     // The panel, the list and the footer buttons touch (no spacing), so what scrolls disappears right at their edges.
     auto *body = new QVBoxLayout;
     body->setSpacing(0);
@@ -291,13 +305,16 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     // Pie
     auto *foot = new QHBoxLayout;
     foot->setSpacing(Ui::px(8));   // explicit: it would otherwise inherit the 0 of the layout around it
-    auto *stdBtn = new QPushButton(tr("Standard mapping"));
-    stdBtn->setToolTip(tr("Assigns every virtual control the physical control with the same name (1 to 1)"));
     auto *clear = new QPushButton(tr("Clear all"));
+    auto *xbox = new QPushButton(tr("Xbox"));
+    xbox->setToolTip(tr("Maps the controller with the Xbox layout."));
+    auto *nintendo = new QPushButton(tr("Nintendo"));
+    nintendo->setToolTip(tr("Maps the controller with the Nintendo layout."));
     auto *cancel = new QPushButton(tr("Cancel"));
     auto *save = new QPushButton(tr("Save"));
     save->setObjectName("primary");
-    foot->addWidget(stdBtn);
+    foot->addWidget(xbox);
+    foot->addWidget(nintendo);
     foot->addWidget(clear);
     foot->addStretch(1);
     foot->addWidget(cancel);
@@ -312,13 +329,33 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     m_poll = new QTimer(this);   // hotplug: the list follows the controllers being connected / unplugged
     m_poll->setInterval(1500);
     connect(m_poll, &QTimer::timeout, this, [this] { refreshDetected(false); });
+    m_hold = new QTimer(this);
+    m_hold->setInterval(1000);
+    connect(m_hold, &QTimer::timeout, this, &EditorPage::holdController);
     // Once a row is assigned, the next one starts listening by itself. Queued: the capture ends from inside the
     // monitor's own signal, which has to return before the device can be opened again.
     for (MapRowWidget *w : std::as_const(m_rowWidgets))
         connect(w, &MapRowWidget::captured, this, [this, w] { captureAfter(w); }, Qt::QueuedConnection);
-    connect(stdBtn, &QPushButton::clicked, this, &EditorPage::fillStandard);
     connect(clear, &QPushButton::clicked, this, &EditorPage::clearBindings);
+    connect(xbox, &QPushButton::clicked, this, [this] { autoMap(AutoMap::Face::Xbox); });
+    connect(nintendo, &QPushButton::clicked, this, [this] { autoMap(AutoMap::Face::Nintendo); });
 }
+
+EditorPage::~EditorPage() { releaseController(); }
+
+static QString editingFile(const ConfigStore *store) { return QFileInfo(store->path()).dir().filePath(".editing"); }
+
+void EditorPage::holdController()
+{
+    const QString name = m_name->currentText().trimmed();
+    if (!isVisible() || name.isEmpty()) return releaseController();
+    QSaveFile f(editingFile(m_store));   // atomic: the service never sees it half written
+    if (!f.open(QIODevice::WriteOnly)) return;
+    f.write(name.toUtf8());
+    f.commit();
+}
+
+void EditorPage::releaseController() { QFile::remove(editingFile(m_store)); }
 
 void EditorPage::captureAfter(MapRowWidget *row)
 {
@@ -332,7 +369,7 @@ void EditorPage::captureAfter(MapRowWidget *row)
 
 void EditorPage::openNew()
 {
-    load(DeviceInfo(), -1);   // empty mapping: "Standard mapping" fills it only if the user asks
+    load(DeviceInfo(), -1);   // empty mapping
 }
 
 void EditorPage::openEdit(int index) { load(m_store->device(index), index); }
@@ -343,15 +380,34 @@ void EditorPage::load(const DeviceInfo &d, int index)
     m_index = index;
     m_current = d;
     m_title->setText(index < 0 ? tr("New controller") : tr("Edit controller"));
+    m_name->setCurrentIndex(-1);   // the page is reused: forget the previous selection
     refreshDetected(true);
-    m_name->setCurrentText(d.name);
+    selectName(d.name);
+    m_picked = d.name;
     clearBindings();
     // Each saved row goes to the row of its virtual control. What the fixed layout cannot show (a target that is
     // not one of the 19, or a second physical control for a target that already has one) is kept untouched.
     QHash<QString, MapRowWidget *> byDst;
     for (MapRowWidget *w : std::as_const(m_rowWidgets)) byDst.insert(w->dst(), w);
     QSet<QString> filled;
+    // D-pads made of buttons: two entries of the file share one row.
+    QVector<MapRow> rows;
+    QHash<QString, QString> side[2];   // hat -> button of the negative / positive side
     for (const MapRow &r : d.rows) {
+        const QString dst = r.dst.trimmed().toUpper(), src = r.src.trimmed().toUpper();
+        if (!isHat(dst) || !src.startsWith("BTN_")) { rows << r; continue; }
+        const bool named = src == "BTN_DPAD_UP" || src == "BTN_DPAD_LEFT";
+        const int s = (r.invert || named) ? 0 : 1;
+        if (side[s].contains(dst)) m_extraRows.push_back(r);
+        else side[s].insert(dst, src);
+    }
+    for (const QString &dst : {QStringLiteral("ABS_HAT0X"), QStringLiteral("ABS_HAT0Y")}) {
+        const QString neg = side[0].value(dst), pos = side[1].value(dst);
+        if (!neg.isEmpty() && !pos.isEmpty()) rows.push_back({neg + " / " + pos, dst, false});
+        else if (!neg.isEmpty()) rows.push_back({neg, dst, true});
+        else if (!pos.isEmpty()) rows.push_back({pos, dst, false});
+    }
+    for (const MapRow &r : std::as_const(rows)) {
         const QString dst = r.dst.trimmed().toUpper();
         MapRowWidget *w = byDst.value(dst, nullptr);
         if (w && !filled.contains(dst)) {
@@ -421,6 +477,8 @@ void EditorPage::showEvent(QShowEvent *ev)
 {
     QWidget::showEvent(ev);
     m_poll->start();
+    m_hold->start();
+    holdController();
     syncNameWidth();   // now the style sheet is applied: the fonts (and so the widths) are the real ones
     QTimer::singleShot(0, this, [this] { fitRows(); });
 }
@@ -474,7 +532,8 @@ void EditorPage::restore(const EditorSnapshot &snap)
     m_current = snap.current;
     m_title->setText(m_index < 0 ? tr("New controller") : tr("Edit controller"));
     refreshDetected(true);
-    m_name->setCurrentText(snap.name);
+    selectName(snap.name);
+    m_picked = snap.name;
     for (int i = 0; i < m_rowWidgets.size() && i < snap.sources.size(); ++i)
         m_rowWidgets[i]->setBinding(snap.sources.at(i), snap.inverts.value(i));
     m_extraRows = snap.extraRows;
@@ -487,6 +546,8 @@ void EditorPage::hideEvent(QHideEvent *ev)
 {
     QWidget::hideEvent(ev);
     m_poll->stop();
+    m_hold->stop();
+    releaseController();
 }
 
 void EditorPage::refreshDetected(bool manual)
@@ -505,7 +566,7 @@ void EditorPage::refreshDetected(bool manual)
     for (const auto &c : found) names << c.name;
 
     if (manual || names != m_detected) {
-        const QString keep = m_name->currentText();   // what the user typed or picked stays as is
+        const QString keep = m_name->currentText();   // what was picked stays picked
         m_name->clear();
         for (const auto &c : found) {
             m_name->addItem(c.name);
@@ -515,7 +576,7 @@ void EditorPage::refreshDetected(bool manual)
                                          QString::number(c.product, 16).rightJustified(4, '0')),
                                 Qt::ToolTipRole);
         }
-        m_name->setCurrentText(keep);
+        selectName(keep);
         m_detected = names;
     }
 
@@ -528,12 +589,92 @@ void EditorPage::refreshDetected(bool manual)
                                                 : tr("%1 controllers detected.").arg(names.size()));
 }
 
+// The list cannot be typed in, so a saved controller that is not connected gets an entry of its own.
+void EditorPage::selectName(const QString &name)
+{
+    int index = -1;
+    for (int i = 0; i < m_name->count() && index < 0; ++i)
+        if (InputProbe::normalize(m_name->itemText(i)) == InputProbe::normalize(name)) index = i;
+    if (index < 0 && !name.isEmpty()) {
+        m_name->addItem(name);
+        index = m_name->count() - 1;
+        m_name->setItemData(index, tr("Not connected"), Qt::ToolTipRole);
+    }
+    m_name->setCurrentIndex(index);
+}
+
 void EditorPage::clearBindings()
 {
     m_monitor->stop();
     for (MapRowWidget *w : std::as_const(m_rowWidgets)) w->clearBinding();
     m_extraRows.clear();
     updateHiddenNote();
+    m_autoInfo->hide();
+    ++m_mapRequest;
+}
+
+void EditorPage::pickController(int index)
+{
+    const QString name = m_name->itemText(index);
+    if (InputProbe::normalize(name) == InputProbe::normalize(m_picked)) return;
+    m_picked = name;
+    holdController();
+    // A new controller starts empty; an existing one keeps its mapping unless the automatic one succeeds.
+    if (m_index < 0) clearBindings();
+    autoMap(AutoMap::Face::Printed);
+}
+
+void EditorPage::autoMap(AutoMap::Face face, int attempt)
+{
+    m_monitor->stop();
+    const int request = ++m_mapRequest;
+    auto report = [this](const QString &text, bool error = false) {
+        m_autoInfo->setProperty("error", error);   // in red
+        m_autoInfo->style()->unpolish(m_autoInfo);
+        m_autoInfo->style()->polish(m_autoInfo);
+        m_autoInfo->setText(text);
+        m_autoInfo->show();
+    };
+    const QString name = m_name->currentText().trimmed();
+    if (name.isEmpty()) return report(tr("Choose the controller first"));
+
+    holdController();
+    // Listed by the kernel even while the service hides it. If it is not there, it is unplugged: say so at once.
+    // An empty list means it could not be read, which says nothing about the controller.
+    const QList<InputProbe::Entry> entries = InputProbe::entries();
+    const bool plugged = entries.isEmpty() || std::any_of(entries.cbegin(), entries.cend(), [&](const InputProbe::Entry &e) {
+        return InputProbe::normalize(e.name) == InputProbe::normalize(name);
+    });
+    if (!plugged) return report(tr("Controller not found. Is it connected?"), true);
+
+    const AutoMap::Result found = AutoMap::forDevice(name, face);
+    // A running service takes a moment to let go of the controller: try again for up to 3 seconds.
+    if (attempt < 15 && (found.status == AutoMap::Status::NotConnected || found.status == AutoMap::Status::NoPermission)) {
+        QTimer::singleShot(200, this, [this, face, attempt, request] {
+            if (request != m_mapRequest || !isVisible()) return;
+            refreshDetected(false);
+            autoMap(face, attempt + 1);
+        });
+        return;
+    }
+    switch (found.status) {
+    case AutoMap::Status::NotConnected: return report(tr("Controller not found. Is it connected?"), true);
+    case AutoMap::Status::NoPermission: return report(tr("Stop the service first: it has taken this controller"));
+    case AutoMap::Status::NotRecognized:
+        return report(tr("SDL does not know the layout of this controller. Map it by pressing each control."));
+    case AutoMap::Status::Failed: return report(tr("Automatic mapping failed: %1").arg(found.error));
+    case AutoMap::Status::Ok: break;
+    }
+
+    clearBindings();
+    QStringList missing;
+    for (MapRowWidget *w : std::as_const(m_screenOrder)) {
+        const auto it = found.rows.constFind(w->dst());
+        if (it == found.rows.cend()) missing << w->label();
+        else w->setBinding(it->src, it->invert);
+    }
+    if (missing.isEmpty()) m_autoInfo->hide();   // nothing to say: the rows show it
+    else report(tr("Mapped automatically, except: %1.").arg(missing.join(", ")));
 }
 
 void EditorPage::updateHiddenNote()
@@ -544,19 +685,13 @@ void EditorPage::updateHiddenNote()
                                  "They are kept as they are when you save.", nullptr, int(m_extraRows.size())));
 }
 
-void EditorPage::fillStandard()
-{
-    clearBindings();
-    for (MapRowWidget *w : std::as_const(m_rowWidgets)) w->setBinding(w->dst(), false);
-}
-
 void EditorPage::trySave()
 {
     auto warn = [this](const QString &msg) { QMessageBox::warning(window(), tr("Cannot save"), msg); };
 
     DeviceInfo d = m_current;
     d.name = m_name->currentText().trimmed();
-    if (d.name.isEmpty()) return warn(tr("Enter the controller name."));
+    if (d.name.isEmpty()) return warn(tr("Select a controller from the list."));
     if (m_store->indexOfName(d.name, m_index) >= 0)
         return warn(tr("A controller named “%1” already exists.").arg(d.name));
 
@@ -565,20 +700,27 @@ void EditorPage::trySave()
     QHash<QString, QString> usedBy;   // physical code -> label of the virtual control that has it
     for (MapRowWidget *w : std::as_const(m_rowWidgets)) w->setInvalid(false);
     for (MapRowWidget *w : std::as_const(m_rowWidgets)) {
-        const QString src = w->src();
-        if (src.isEmpty()) continue;   // unassigned: that virtual control simply is not used
-        if (!codeRe.match(src).hasMatch()) {
-            w->setInvalid(true);
-            return warn(tr("“%1” (%2) is not a valid control. Assign it again by pressing it on the controller.")
-                            .arg(src, w->label()));
+        const QString value = w->src();
+        if (value.isEmpty()) continue;   // unassigned: that virtual control simply is not used
+        const QStringList parts = isHat(w->dst()) ? value.split(" / ") : QStringList{value};
+        for (int i = 0; i < parts.size(); ++i) {
+            const QString src = parts.at(i);
+            if (!codeRe.match(src).hasMatch()) {
+                w->setInvalid(true);
+                return warn(tr("“%1” (%2) is not a valid control. Assign it again by pressing it on the controller.")
+                                .arg(src, w->label()));
+            }
+            if (usedBy.contains(src)) {
+                w->setInvalid(true);
+                return warn(tr("The same physical control (%1) is assigned to “%2” and to “%3”. "
+                               "Each physical control can only be used once.").arg(src, usedBy.value(src), w->label()));
+            }
+            usedBy.insert(src, w->label());
+            const bool negative = parts.size() == 2
+                ? i == 0
+                : w->invert() || (isHat(w->dst()) && (src == "BTN_DPAD_UP" || src == "BTN_DPAD_LEFT"));
+            d.rows.push_back({src, w->dst(), negative});
         }
-        if (usedBy.contains(src)) {
-            w->setInvalid(true);
-            return warn(tr("The same physical control (%1) is assigned to “%2” and to “%3”. "
-                           "Each physical control can only be used once.").arg(src, usedBy.value(src), w->label()));
-        }
-        usedBy.insert(src, w->label());
-        d.rows.push_back({src, w->dst(), w->invert()});
     }
     for (const MapRow &r : std::as_const(m_extraRows)) {   // kept as found in the file
         if (usedBy.contains(r.src.trimmed().toUpper()) ) continue;
@@ -586,6 +728,8 @@ void EditorPage::trySave()
     }
     if (d.rows.isEmpty()) return warn(tr("The mapping is empty: assign at least one control."));
 
+    emit aboutToSave();
     m_store->upsert(m_index, d);
+    emit saved();
     emit finished();
 }

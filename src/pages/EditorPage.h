@@ -1,5 +1,6 @@
 #pragma once
 #include "core/ConfigStore.h"
+#include "input/AutoMap.h"
 
 #include <QWidget>
 #include <functional>
@@ -69,6 +70,7 @@ class EditorPage : public QWidget {
     Q_OBJECT
 public:
     EditorPage(ConfigStore *store, Theme *theme, QWidget *parent = nullptr);
+    ~EditorPage() override;
     void openNew();
     void openEdit(int index);
     EditorSnapshot snapshot() const;
@@ -82,11 +84,19 @@ protected:
 
 signals:
     void finished();   // guardado o cancelado: volver a la pantalla principal
+    void aboutToSave();
+    void saved();
 
 private:
     void load(const DeviceInfo &d, int index);
     void clearBindings();
-    void fillStandard();
+    // Fills the rows from what SDL knows about the chosen controller.
+    void autoMap(AutoMap::Face face, int attempt = 0);
+    // Tells a running service which controller is being edited, so it lets go of it (see "editing" in the script).
+    void holdController();
+    void releaseController();
+    void selectName(const QString &name);
+    void pickController(int index);   // a controller was chosen in the list
     void refreshDetected(bool manual);
     void updateHiddenNote();
     void captureAfter(MapRowWidget *row);   // moves on to the row below `row` on screen
@@ -101,12 +111,16 @@ private:
     ControllerMonitor *m_monitor;
     int m_index = -1;
     DeviceInfo m_current;
+    QString m_picked;   // controller the rows belong to: choosing it again does not map over them
     QLabel *m_title;
     QComboBox *m_name;
     SvgButton *m_refresh = nullptr;   // square button next to the name: as tall as the field
     QLabel *m_detectInfo;
+    QLabel *m_autoInfo;   // outcome of the last automatic mapping
     QLabel *m_hiddenNote;
     QTimer *m_poll;
+    QTimer *m_hold;            // keeps the "editing" file fresh
+    int m_mapRequest = 0;      // a pending retry of autoMap() is dropped when this changes
     QStringList m_detected;
     QStringList m_nodes;   // /dev/input as of the last detection   // names currently in the list (to repopulate only when they change)
     QVector<MapRowWidget *> m_rowWidgets;   // fixed: one per control of the virtual controller

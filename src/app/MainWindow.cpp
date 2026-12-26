@@ -3,6 +3,7 @@
 #include "core/ConfigStore.h"
 #include "widgets/DeviceCard.h"
 #include "pages/EditorPage.h"
+#include <memory>
 #include "core/I18n.h"
 #include "widgets/Icons.h"
 #include "input/InputProbe.h"
@@ -72,15 +73,6 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QStri
     connect(m_service, &ServiceController::logLine, m_logs, &LogWindow::appendLine);
     connect(m_service, &ServiceController::connectedChanged, this, &MainWindow::refreshConnected);
     connect(m_service, &ServiceController::stateChanged, this, [this] { updateButtons(); });
-    // Highlighted restart button: the file changed after the service loaded it.
-    m_appliedConfig = m_store->fingerprint();
-    connect(m_store, &ConfigStore::modified, this, [this] { updateButtons(); });
-    connect(m_service, &ServiceController::invocationStarted, this, [this] {
-        const bool fresh = !m_requestedConfig.isNull() && m_requestedAge.isValid() && m_requestedAge.elapsed() < 30000;
-        m_appliedConfig = fresh ? m_requestedConfig : m_store->fingerprint();
-        m_requestedConfig.clear();
-        updateButtons();
-    });
     connect(m_service, &ServiceController::commandFailed, this, [this](const QString &output) {
         QMessageBox::warning(this, tr("Service error"),
                              tr("The winters-unified-controller service could not be changed.\n\n%1")
@@ -235,7 +227,7 @@ QWidget *MainWindow::buildMainPage(const QString &loadError)
     m_empty->setAlignment(Qt::AlignCenter);
     v->addWidget(m_empty, 1);
 
-    auto *foot = new QLabel(tr("Changes are saved instantly. Restart the service to apply them."));
+    auto *foot = new QLabel(tr("Changes are saved and applied automatically."));
     foot->setProperty("dim", true);
     foot->setWordWrap(true);
 
@@ -500,22 +492,13 @@ void MainWindow::startCapture()
     }
     // Starts winters-unified-controller.service. The first time, ServiceController asks for the password once and sets
     // things up so it is never asked again (see ServiceController.h).
-    m_requestedConfig = m_store->fingerprint();
-    m_requestedAge.start();
     m_service->start();
 }
 
 void MainWindow::restartCapture()
 {
     if (!checkServiceFiles()) return;
-    m_requestedConfig = m_store->fingerprint();
-    m_requestedAge.start();
     m_service->restart();
-}
-
-bool MainWindow::needsRestart() const
-{
-    return m_store->fingerprint() != m_appliedConfig;
 }
 
 void MainWindow::updateButtons()
@@ -545,18 +528,11 @@ void MainWindow::updateButtons()
     }
 
     // Reiniciar: visible mientras el servicio no está parado; activo solo cuando está en marcha
-    // Accent color (white or dark icon on a solid background) when the config changed since the service loaded it,
-    // so it is obvious that a restart is needed to apply the changes.
-    const bool pending = needsRestart();
+    // The service applies the changes by itself: the button is only there in case something gets stuck.
     for (SvgButton *b : m_restartBtns) {
         b->setVisible(st != ServiceController::Stopped);
-        if (pending) {
-            b->setColors(Theme::onAccent(), Theme::accent(), Theme::accentHover(), Theme::accentPressed());
-            b->setToolTip(tr("Restart service (changes pending)"));
-        } else {
-            b->setNeutral(fg);
-            b->setToolTip(tr("Restart service"));
-        }
+        b->setNeutral(fg);
+        b->setToolTip(tr("Restart service"));
         b->setEnabled(st == ServiceController::Running && !m_store->readOnly());
     }
 

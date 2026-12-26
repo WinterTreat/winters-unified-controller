@@ -1,6 +1,5 @@
 #pragma once
 #include <QByteArray>
-#include <QElapsedTimer>
 #include <QPoint>
 #include <QWidget>
 #include <QVector>
@@ -103,10 +102,4 @@ private:
     bool m_bar = false;     // the scroll bar is shown (and its gutter reserved)
     int m_rowsUsed = 0;
     QString m_appliedCss;
-    // What the running service has loaded: controllers.json as it was when the current run began. While the file
-    // differs from it, the restart button is orange.
-    QByteArray m_appliedConfig;
-    QByteArray m_requestedConfig;   // snapshot taken when a start / restart is requested
-    QElapsedTimer m_requestedAge;   // a request that never produced a new run (cancelled login) is forgotten
-    bool needsRestart() const;
 };

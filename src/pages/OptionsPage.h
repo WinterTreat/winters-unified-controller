@@ -13,6 +13,7 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSlider;
+class QTimer;
 
 class OptionsPage : public QWidget {
     Q_OBJECT
@@ -27,12 +28,12 @@ signals:
 
 protected:
     void showEvent(QShowEvent *ev) override;
+    void hideEvent(QHideEvent *ev) override;
 
 private:
     void refresh();
     void refreshGamepad();
     void applyName();
-    void applyNameLive(const QString &text);
     void applyPauseApps(const QString &text);
     void chooseSvg();
     void languageChosen();
@@ -44,6 +45,8 @@ private:
     SvgButton *m_back;
     QHBoxLayout *m_headerButtons;
     QLineEdit *m_name;
+    QLabel *m_nameStatus;
+    QTimer *m_nameStatusTimer;
     QLineEdit *m_pauseApps;
     QPushButton *m_swatch;
     SvgButton *m_reset;

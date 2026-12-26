@@ -23,6 +23,7 @@
 #include <QShowEvent>
 #include <QSlider>
 #include <QStyledItemDelegate>
+#include <QTimer>
 #include <QVBoxLayout>
 
 static constexpr const char *kDefaultVirtualName = "Winter's Unified Controller";
@@ -112,7 +113,19 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
 
     auto *nh2 = new QLabel(tr("Virtual controller"));
     nh2->setObjectName("h2");
-    nv->addWidget(nh2);
+    // "Name changed" goes next to the title, so showing it does not move anything.
+    m_nameStatus = new QLabel(tr("Name changed"));
+    m_nameStatus->setProperty("ok", true);
+    m_nameStatus->hide();
+    m_nameStatusTimer = new QTimer(this);
+    m_nameStatusTimer->setSingleShot(true);
+    m_nameStatusTimer->setInterval(3000);
+    connect(m_nameStatusTimer, &QTimer::timeout, m_nameStatus, &QWidget::hide);
+    auto *nameTitle = new QHBoxLayout;
+    nameTitle->addWidget(nh2);
+    nameTitle->addStretch(1);
+    nameTitle->addWidget(m_nameStatus);
+    nv->addLayout(nameTitle);
 
     auto *nameRow = new QHBoxLayout;
     nameRow->setSpacing(Ui::px(10));
@@ -125,7 +138,6 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     nameRow->addWidget(lblName);
     nameRow->addWidget(m_name, 1);
     nv->addLayout(nameRow);
-
     body->addWidget(namePanel);
 
     // ---- Language · Theme (always side by side, also at the smallest window)
@@ -319,7 +331,7 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
 
     connect(m_back, &QAbstractButton::clicked, this, &OptionsPage::backRequested);
     connect(m_name, &QLineEdit::editingFinished, this, &OptionsPage::applyName);
-    connect(m_name, &QLineEdit::textEdited, this, &OptionsPage::applyNameLive);
+    connect(m_name, &QLineEdit::returnPressed, m_name, &QWidget::clearFocus);   // the border goes away
     connect(m_swatch, &QPushButton::clicked, this, [this] {
         const QColor c = QColorDialog::getColor(m_theme->color(), window(), tr("Background color"));
         if (c.isValid()) m_theme->setColor(c);
@@ -362,15 +374,15 @@ void OptionsPage::showEvent(QShowEvent *ev)
     for (QLabel *l : std::as_const(m_rowLabels)) l->setMinimumWidth(w);
 }
 
-// Saves while typing, so the restart button is highlighted with the very first changed letter (and back to normal if
-// the original name is typed again). An empty box is saved as the default name, but the text is left alone: it is
-// only filled in when the field loses focus (applyName), so typing is never interrupted.
-void OptionsPage::applyNameLive(const QString &text)
+// Applied when the field is left or Enter is pressed, never while typing: the running service creates the virtual
+// controller again for every new name.
+// Leaving the page or closing the window does not always end the editing of the field.
+void OptionsPage::hideEvent(QHideEvent *ev)
 {
-    QString name = text.trimmed();
-    if (name.isEmpty()) name = kDefaultVirtualName;
-    if (name == m_store->virtualName()) return;
-    m_store->setVirtualName(name);
+    if (m_name->isModified()) applyName();
+    m_nameStatusTimer->stop();
+    m_nameStatus->hide();
+    QWidget::hideEvent(ev);
 }
 
 void OptionsPage::applyName()
@@ -379,10 +391,12 @@ void OptionsPage::applyName()
     if (name.isEmpty()) name = kDefaultVirtualName;
     m_name->setText(name);
     if (name == m_store->virtualName()) return;
-    m_store->setVirtualName(name);
+    if (!m_store->setVirtualName(name)) return;
+    m_nameStatus->show();
+    m_nameStatusTimer->start();
 }
 
-// Saved while typing, like the name. The text is left as typed.
+// Saved while typing. The text is left as typed.
 void OptionsPage::applyPauseApps(const QString &text)
 {
     QStringList apps;

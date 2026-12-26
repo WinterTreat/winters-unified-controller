@@ -169,6 +169,7 @@ void CaptureField::refresh()
     m_shown = text;
     showElided();
     setFlag("empty", dim);
+    setFlag("error", m_state == Idle && m_notice == tr("Controller not found. Is it connected?"));
     setFlag("listening", m_state != Idle);
 }
 
@@ -216,7 +217,7 @@ void CaptureField::startListening(bool chained)
             else if (m_monitor && m_monitor->deniedCount() > 0)
                 m_notice = tr("No permission to read the controller");
             else if (m_mode == Physical)
-                m_notice = tr("Controller not found (is it connected?)");
+                m_notice = tr("Controller not found. Is it connected?");
             else if (m_monitor && !m_monitor->virtualPresent())
                 m_notice = tr("Service not running");
             else

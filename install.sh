@@ -41,7 +41,7 @@ info() { echo "==> $*"; }
 command -v sudo >/dev/null || die "sudo is required."
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-for f in CMakeLists.txt "$APP.py" "resources/$GUI_BIN.svg" "packaging/$GUI_BIN.desktop" packaging/passwordless.sh "packaging/60-$APP.rules"; do
+for f in CMakeLists.txt "$APP.py" "resources/$GUI_BIN.svg" "packaging/$GUI_BIN.desktop" packaging/passwordless.sh; do
     [ -e "$SRC/$f" ] || die "$SRC/$f not found: run install.sh from the project folder."
 done
 
@@ -85,8 +85,11 @@ sudo install -Dm644 "$SRC/packaging/$GUI_BIN.desktop"      "$PREFIX/share/applic
 sudo install -Dm644 "$SRC/resources/$GUI_BIN.svg"          "$PREFIX/share/icons/hicolor/scalable/apps/$GUI_BIN.svg"
 command -v update-desktop-database >/dev/null && sudo update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
 
-sudo install -Dm644 "$SRC/packaging/60-$APP.rules"         "/etc/udev/rules.d/60-$APP.rules"
-sudo udevadm control --reload-rules
+# Versions with motion support installed a udev rule: remove it.
+if [ -e "/etc/udev/rules.d/60-$APP.rules" ]; then
+    sudo rm -f "/etc/udev/rules.d/60-$APP.rules"
+    sudo udevadm control --reload-rules
+fi
 
 # ---- 4. systemd service -----------------------------------------------------------------------
 PYTHON=/usr/bin/python3; [ -x "$PYTHON" ] || PYTHON=/usr/bin/python
@@ -100,7 +103,6 @@ ConditionPathExists=$CONFIG_DIR/controllers.json
 
 [Service]
 ExecStartPre=-/usr/bin/modprobe uinput
-ExecStartPre=-/usr/bin/modprobe uhid
 ExecStart=$PYTHON $SCRIPT_DST $CONFIG_DIR/controllers.json
 Restart=on-failure
 RestartSec=5

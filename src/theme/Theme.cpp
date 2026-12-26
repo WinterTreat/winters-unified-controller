@@ -294,6 +294,7 @@ QWidget#Root { background: transparent; }
 #Root QLabel#cardName { font-size: 15px; font-weight: 600; }
 #Root QLabel#cardName[off="true"] { color: @DIM@; }
 #Root QLabel[error="true"] { color: @ERR@; }
+#Root QLabel[ok="true"] { color: @OK@; }
 #Root QLabel#banner { background: rgba(224,70,70,60); border: 1px solid #e04646; border-radius: 4px; padding: 8px 12px; }
 
 #Root QFrame#card, #Root QFrame#panel {
@@ -344,6 +345,7 @@ QWidget#Root { background: transparent; }
 #Root QPushButton#capture[empty="true"] { color: @DIM@; }
 #Root QPushButton#capture[listening="true"] { border-color: @ACC@; color: @ACCT@; background: @FIELD@; }
 #Root QPushButton#capture[invalid="true"] { border-color: #e04646; }
+#Root QPushButton#capture[error="true"] { color: @ERR@; }
 
 #Root QCheckBox { color: @FG@; spacing: 6px; }
 #Root QCheckBox:disabled { color: @DIM@; }
@@ -377,6 +379,7 @@ QWidget#Root { background: transparent; }
 
     css.replace("@ARROW@", arrowImage(fg));
     css.replace("@FG@", fg.name());
+    css.replace("@OK@", QString::fromLatin1(isLight() ? "#1b7f3b" : "#5fd47f"));
     css.replace("@ERR@", QString::fromLatin1(isLight() ? "#b3261e" : "#ff6b6b"));
     auto surface = [&fg](int alpha) {
         const QColor c = tint(fg, alpha);

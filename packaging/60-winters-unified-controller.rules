@@ -1,2 +1,0 @@
-# Lets the logged-in user (and so SDL / Steam) open the hidraw node of the virtual SInput controller.
-KERNEL=="hidraw*", KERNELS=="0003:2E8A:10C6.*", TAG+="uaccess"

@@ -60,7 +60,6 @@ signals:
     void stateChanged(ServiceController::State state);
     void logLine(const QString &line);
     void connectedChanged();
-    void invocationStarted();   // a new run of the service began (start or restart): it has just read controllers.json
     void commandFailed(const QString &output);   // systemctl / pkexec failed (not counting a cancelled authentication)
 
 private:

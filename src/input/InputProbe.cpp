@@ -25,7 +25,9 @@ QList<InputProbe::Entry> InputProbe::entries(const QString &path)
         open = false;
     };
 
-    QTextStream in(&f);
+    // /proc files report a size of 0, so reading the QFile line by line with atEnd() would see them as empty.
+    const QByteArray data = f.readAll();
+    QTextStream in(data);
     while (!in.atEnd()) {
         const QString line = in.readLine();
         if (line.isEmpty()) { flush(); continue; }

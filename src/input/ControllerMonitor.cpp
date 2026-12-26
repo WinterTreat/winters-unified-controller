@@ -135,6 +135,7 @@ struct ControllerMonitor::Source {
     QHash<int, input_absinfo> srcAbs;      // physical axes that the mapping uses
     QHash<int, int> axisPressed;           // axis -> button state (to send only changes)
     QSet<int> vkeys;                       // virtual buttons that are down
+    QHash<int, QHash<int, int>> hatHeld;   // virtual hat axis -> physical button held -> direction (-1 / 1)
     QHash<int, int> vaxes;                 // virtual axes' values
     QSet<QString> active;                  // controls this source holds down right now
     QHash<int, input_absinfo> rawAbs;      // raw mode: every axis the device has (with its resting value)
@@ -144,6 +145,8 @@ struct ControllerMonitor::Source {
     QSet<int> rawHeldBack;                 // raw mode: BTN_TL2 / BTN_TR2 down, not reported (see evaluateRaw)
     bool dead = false;                     // closed by stop(); freed later (stop() can run from inside onReadable)
 };
+
+QString ControllerMonitor::codeName(int type, int code) { return codeNames().value(Code(type, code)); }
 
 ControllerMonitor::ControllerMonitor(ConfigStore *store, QObject *parent) : QObject(parent), m_store(store) {}
 
@@ -309,14 +312,7 @@ void ControllerMonitor::openSource(const QString &devPath, const DeviceInfoRef &
                 if (deflection(info, now) >= m_store->analogThreshold() * 0.5) s->rawReturning.insert(code);
             }
         }
-    } else if (ref.isVirtual) {
-        // The trigger range depends on the script's "virtual_type" (0..255 xbox, signed 16-bit sinput).
-        for (int code : {ABS_Z, ABS_RZ}) {
-            input_absinfo info{};
-            if (ioctl(fd, EVIOCGABS(code), &info) == 0 && info.maximum != info.minimum)
-                s->srcAbs.insert(code, info);
-        }
-    } else {
+    } else if (!ref.isVirtual) {
         // Axis ranges of the physical device; mapped codes it does not have are simply never sent.
         for (auto it = ref.table.cbegin(); it != ref.table.cend(); ++it) {
             if (!isAbs(it.key())) continue;
@@ -442,16 +438,12 @@ void ControllerMonitor::onReadable(Source *s)
                 else if (s->rawAbs.contains(e.code)) s->rawAbsValue[e.code] = e.value;
                 continue;
             }
-            if (s->ref.isVirtual) {   // already virtual codes
-                if (e.type == EV_KEY) { if (e.value) s->vkeys.insert(e.code); else s->vkeys.remove(e.code); }
-                else {
-                    int value = e.value;
-                    const auto own = s->srcAbs.constFind(e.code);   // triggers only: rescale to the profile's range
-                    if (own != s->srcAbs.cend()) {
-                        const Range r = virtualRanges().value(e.code);
-                        value = qRound(r.min + double(value - own->minimum) / double(own->maximum - own->minimum) * (r.max - r.min));
-                    }
-                    s->vaxes[e.code] = value;
+            if (s->ref.isVirtual) {   // already virtual codes, except for X / Y (see OUTPUT_CODES in the script)
+                if (e.type == EV_KEY) {
+                    const int code = e.code == BTN_NORTH ? BTN_WEST : e.code == BTN_WEST ? BTN_NORTH : e.code;
+                    if (e.value) s->vkeys.insert(code); else s->vkeys.remove(code);
+                } else {
+                    s->vaxes[e.code] = e.value;
                 }
                 continue;
             }
@@ -465,6 +457,13 @@ void ControllerMonitor::onReadable(Source *s)
             if (e.type == EV_KEY) {
                 if (dtype == EV_KEY) {                                         // button -> button
                     if (e.value) s->vkeys.insert(dcode); else s->vkeys.remove(dcode);
+                } else if (dcode == ABS_HAT0X || dcode == ABS_HAT0Y) {         // button -> one side of the d-pad
+                    auto &held = s->hatHeld[dcode];
+                    if (e.value) held[e.code] = s->ref.invert.contains(in) ? -1 : 1;
+                    else held.remove(e.code);
+                    int sum = 0;
+                    for (int dir : std::as_const(held)) sum += dir;
+                    s->vaxes[dcode] = qBound(-1, sum, 1);
                 } else if (virtualRanges().contains(dcode)) {                  // button -> axis
                     const Range r = virtualRanges().value(dcode);
                     s->vaxes[dcode] = e.value ? r.max : r.min;

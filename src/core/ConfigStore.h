@@ -43,8 +43,6 @@ public:
     int virtualVendor() const;                    // "virtual_vendor" (0x1209 by default), -1 if unreadable
     int virtualProduct() const;                   // "virtual_product" (0x0001 by default), -1 if unreadable
     double analogThreshold() const;               // "analog_threshold" (0.5 by default, as in the script)
-    // Compact snapshot of everything the service reads from the file. Two equal snapshots = same behavior.
-    QByteArray fingerprint() const;
     bool setVirtualName(const QString &name);     // guarda en el JSON; false si es de solo lectura
     QStringList pauseApps() const;                // "pause_apps": the service pauses while one of them runs
     bool setPauseApps(const QStringList &apps);
@@ -67,7 +65,6 @@ public:
 signals:
     void changed();                    // cambió la lista (agregar/editar/eliminar)
     void shortcutsChanged();           // se agregó o eliminó un atajo
-    void modified();                   // something was written to disk (any change at all)
     void saveFailed(const QString &msg);
 
 private:

@@ -2,7 +2,7 @@
 
 Merge several game controllers into **one virtual controller**.
 
-Winter's Unified Controller creates a single virtual gamepad (SInput, with gyro and accelerometer) on Linux and translates the input of your physical controllers into it. Games and Steam only see one stable controller, no matter which physical device you are actually using.
+Winter's Unified Controller creates a single virtual gamepad on Linux and translates the input of your physical controllers into it. Games and Steam only see one stable controller, no matter which physical device you are actually using.
 
 <!--
   IMAGE: main screenshot (hero).
@@ -28,21 +28,13 @@ Winter's Unified Controller creates a single virtual gamepad (SInput, with gyro 
 
 ## Pause for applications
 
-In **Settings → Pause for applications**, type executable names separated by commas (e.g. `retroarch, eldenring.exe`). While any of them is running, the virtual controller is removed and the physical ones are released; everything comes back when they close. The service still shows as running. Restart it after changing the list.
-
-## Motion support
-
-The virtual controller speaks [SInput](https://docs.handheldlegend.com/s/sinput), so it keeps your custom name and forwards the gyro and accelerometer of the physical controller (if its kernel driver exposes them).
-
-- Native motion and the SInput button mapping need an app that uses **SDL 3.4 or newer**.
-- For apps that don't, set `"virtual_type": "xbox"` in `controllers.json` to get the previous Xbox-style controller (no motion).
-- After updating, run `./install.sh` again (it adds a udev rule and loads `uhid`), then restart the service.
+In **Settings → Pause for applications**, type executable names separated by commas (e.g. `retroarch, eldenring.exe`). While any of them is running, the virtual controller is removed and the physical ones are released; everything comes back when they close. The service still shows as running.
 
 ## Requirements
 
 - Linux with **systemd**
 - **Arch Linux or a derivative** (CachyOS, EndeavourOS, Manjaro...) for the automatic installer. On other distributions you can build it manually, see [Other distributions](#other-distributions).
-- Kernel `uinput` and `uhid` modules (the service loads them for you)
+- Kernel `uinput` module (the service loads it for you)
 
 Dependencies (installed automatically by `install.sh` with `pacman`):
 
@@ -101,13 +93,13 @@ then log out and back in.
 ## Usage
 
 1. Open the app and press **+** to add a controller.
-2. Pick your connected controller from the list (or type its exact name).
-3. Map the controls: click a field and press the matching control on your controller; the next field then starts listening by itself (and the list scrolls along), so you can go through them all in one pass. Press nothing for a few seconds to stop. **Standard mapping** fills everything 1 to 1 in one click.
+2. Pick your connected controller from the list.
+3. The controls are filled in automatically when you pick the controller, with A, B, X and Y following the letters SDL reports for it (on PlayStation pads, ✕ ○ □ △). If they come out swapped, press **Xbox** or **Nintendo** to choose the layout. The service can stay running: it releases the controller being edited (games see it directly meanwhile) and applies its mapping when you leave the editor. To change or add any control by hand: click a field and press the matching control on your controller; the next field then starts listening by itself (and the list scrolls along), so you can go through them all in one pass. Press nothing for a few seconds to stop.
 4. Press **Save**.
 5. Press **Start service**. The first time, you'll be asked for your password once; after that, start/stop/restart works without one.
 6. Optional: open **Keyboard shortcuts** to create combos that press keys on your keyboard.
 
-> Changes are saved instantly, but you need to **restart the service** to apply them.
+> Changes are saved and applied automatically, with no need to restart the service. Changing the virtual controller’s name makes games see it disconnect and reconnect.
 
 <!--
   IMAGE: shortcuts screen.
