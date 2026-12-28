@@ -2,10 +2,7 @@
 # Winter's Unified Controller - installer for Arch Linux and derivatives (CachyOS, EndeavourOS, Manjaro...).
 #
 # Run it as your NORMAL user from the project folder (it asks for sudo when needed):
-#     ./install.sh [--no-deps] [--no-enable]
-#
-#   --no-deps     do not install missing packages with pacman
-#   --no-enable   do not enable the service at boot
+#     ./install.sh
 #
 # What goes where:
 #   /usr/local/bin/winters-unified-controller-gui                      the GUI
@@ -23,16 +20,6 @@ GUI_BIN="${APP}-gui"
 LIB_DIR="$PREFIX/lib/$APP"
 SCRIPT_DST="$LIB_DIR/$APP.py"
 UNIT_NAME="$APP.service"
-
-DO_DEPS=1; DO_ENABLE=1
-for a in "$@"; do
-    case "$a" in
-        --no-deps)   DO_DEPS=0 ;;
-        --no-enable) DO_ENABLE=0 ;;
-        -h|--help)   sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "Unknown option: $a" >&2; exit 1 ;;
-    esac
-done
 
 die()  { echo "error: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
@@ -53,17 +40,15 @@ sudo -v
 
 # ---- 1. Dependencies --------------------------------------------------------------------------
 DEPS=(base-devel cmake pkgconf qt6-base qt6-svg qt6-tools qt6-translations qt6-wayland sdl3 kwindowsystem python python-evdev polkit wayland wayland-protocols)
-if [ "$DO_DEPS" -eq 1 ]; then
-    if command -v pacman >/dev/null; then
-        # `pacman -T` prints the ones that are not installed (groups such as base-devel are resolved by -S).
-        mapfile -t MISSING < <(pacman -T "${DEPS[@]}" 2>/dev/null || true)
-        if [ "${#MISSING[@]}" -gt 0 ]; then
-            info "Installing missing packages: ${MISSING[*]}"
-            sudo pacman -S --needed --noconfirm "${MISSING[@]}"
-        fi
-    else
-        echo "warning: pacman not found; make sure these are installed: ${DEPS[*]}" >&2
+if command -v pacman >/dev/null; then
+    # `pacman -T` prints the ones that are not installed (groups such as base-devel are resolved by -S).
+    mapfile -t MISSING < <(pacman -T "${DEPS[@]}" 2>/dev/null || true)
+    if [ "${#MISSING[@]}" -gt 0 ]; then
+        info "Installing missing packages: ${MISSING[*]}"
+        sudo pacman -S --needed --noconfirm "${MISSING[@]}"
     fi
+else
+    echo "warning: pacman not found; make sure these are installed: ${DEPS[*]}" >&2
 fi
 python3 -c 'import evdev' 2>/dev/null || die "python-evdev is missing."
 
@@ -112,9 +97,7 @@ WantedBy=graphical.target
 UNIT
 sudo install -Dm644 "$UNIT_TMP" "$UNIT_DIR/$UNIT_NAME"
 sudo systemctl daemon-reload
-if [ "$DO_ENABLE" -eq 1 ]; then
-    sudo systemctl enable "$UNIT_NAME"
-fi
+sudo systemctl enable "$UNIT_NAME"
 
 # ---- 5. User configuration (never overwritten) ---------------------------------------------------
 mkdir -p "$CONFIG_DIR"
