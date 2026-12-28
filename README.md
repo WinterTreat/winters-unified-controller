@@ -1,8 +1,9 @@
+<h1 align="center">Winter's Unified Controller</h1>
+
 <div align="center">
 
-# Winter's Unified Controller
-
 <img src="resources/winters-unified-controller-gui.svg" alt="Winter's Unified Controller logo" width="128">
+<br>
 
 **All your controllers, one virtual gamepad.**
 
@@ -22,7 +23,6 @@ Got more than one controller? This app turns them into a single virtual one on L
 - **Test screen** to check that everything responds.
 - **Auto-pause** while the apps you choose are running.
 - **Make it yours:** light or dark, accent color and background.
-- **Speaks English and Spanish.**
 
 ## Requirements
 
@@ -82,30 +82,6 @@ rm -rf ~/.config/winters-unified-controller
 ## Other distributions
 
 The installer can only fetch packages with `pacman`. On other distros, install the equivalent packages yourself (Qt6 base/svg/tools/wayland, SDL3, CMake, Python 3 with `evdev`, polkit), then run `./install.sh`. It builds with CMake and needs Qt ≥ 6.4.
-
-## Project structure
-
-<details>
-<summary>Curious about the code? Take a peek</summary>
-
-```
-winters-unified-controller.py   the background service: reads the physical controllers, creates the virtual one
-src/                            the Qt interface
-  app/        entry point and main window (switches between screens)
-  pages/      the screens: controller editor, settings, keyboard shortcuts
-  dialogs/    secondary windows: about, logs
-  widgets/    reusable controls: capture field, device card, toggles, icons...
-  theme/      colors, opacity, style sheet and sizes
-  input/      controller detection and input capture
-  core/       configuration files, settings, languages and service control
-resources/     icons
-translations/  one .ts file per language
-packaging/     desktop entry and permissions
-```
-
-The interface and the service don't talk to each other directly: the interface writes `controllers.json` and controls the service through systemd.
-
-</details>
 
 ## Contributing
 
