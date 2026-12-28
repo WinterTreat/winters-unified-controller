@@ -1,5 +1,6 @@
 #pragma once
 #include <QList>
+#include <QStringList>
 #include <QWidget>
 
 class ConfigStore;
@@ -35,6 +36,7 @@ private:
     void refreshGamepad();
     void applyName();
     void applyPauseApps(const QString &text);
+    void confirmPauseApps();
     void chooseSvg();
     void languageChosen();
     void themeChosen();
@@ -48,6 +50,9 @@ private:
     QLabel *m_nameStatus;
     QTimer *m_nameStatusTimer;
     QLineEdit *m_pauseApps;
+    QLabel *m_appsStatus;
+    QTimer *m_appsStatusTimer;
+    QStringList m_confirmedApps;   // the list as last confirmed to the user
     QPushButton *m_swatch;
     SvgButton *m_reset;
     QSlider *m_slider;

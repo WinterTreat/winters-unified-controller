@@ -41,7 +41,7 @@ AboutDialog::AboutDialog(Theme *theme, QWidget *parent) : QDialog(parent), m_the
     setMinimumWidth(Ui::px(420));
 
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(Ui::px(28), Ui::px(24), Ui::px(28), Ui::px(20));
+    v->setContentsMargins(Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin());
     v->setSpacing(Ui::px(6));
 
     auto *icon = new QLabel;

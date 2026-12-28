@@ -91,11 +91,6 @@ void ServiceController::start()
     runChange("start");
 }
 
-void ServiceController::restart()
-{
-    runChange("restart");
-}
-
 void ServiceController::stop()
 {
     if (m_busy || m_state != Running) return;
@@ -183,6 +178,7 @@ void ServiceController::onShowFinished()
     if (m_sysState != Stopped && !inv.isEmpty() && inv != m_invocation) {
         attachJournal(inv);
     } else if (m_sysState == Stopped && prev != Stopped) {
+        setPausedBy({});
         if (!m_paths.isEmpty()) {
             m_paths.clear();
             emit connectedChanged();
@@ -206,6 +202,7 @@ void ServiceController::attachJournal(const QString &invocation)
 {
     detachJournal();
     m_invocation = invocation;
+    setPausedBy({});   // the replayed log says it again if it still is
     if (!m_paths.isEmpty()) {
         m_paths.clear();
         emit connectedChanged();
@@ -242,6 +239,13 @@ void ServiceController::onJournalReadyRead()
     }
 }
 
+void ServiceController::setPausedBy(const QString &apps)
+{
+    if (apps == m_pausedBy) return;
+    m_pausedBy = apps;
+    emit pausedChanged();
+}
+
 void ServiceController::handleLine(const QString &line)
 {
     if (line.isEmpty()) return;
@@ -250,7 +254,17 @@ void ServiceController::handleLine(const QString &line)
     static const QRegularExpression captured(R"(^\[\+\] (.*) \((\S+)\) -> )");
     static const QRegularExpression released(R"(^\[-\] Disconnected: (\S+))");
 
-    if (const auto m = captured.match(line); m.hasMatch()) {
+    static const QRegularExpression paused(R"(^\[\*\] Paused: (.*) is running\.$)");
+
+    // The virtual controller is only created while not paused. This also covers an installed script older than
+    // "[*] Resumed.".
+    static const QRegularExpression created(R"(^\[\*\] '.*' created \()");
+
+    if (const auto p = paused.match(line); p.hasMatch()) {
+        setPausedBy(p.captured(1));
+    } else if (line == QLatin1String("[*] Resumed.") || created.match(line).hasMatch()) {
+        setPausedBy({});
+    } else if (const auto m = captured.match(line); m.hasMatch()) {
         m_paths.insert(m.captured(2), InputProbe::normalize(m.captured(1)));
         emit connectedChanged();
     } else if (const auto m2 = released.match(line); m2.hasMatch()) {

@@ -84,8 +84,7 @@ public:
     // Standard look of the header buttons: icon in `fg`, faint background.
     void setNeutral(const QColor &fg);
     // Colores del icono y del fondo (transparente = sin fondo). `hover`/`pressed` se usan al interactuar.
-    void setColors(const QColor &icon, const QColor &bg, const QColor &hover, const QColor &pressed,
-                   const QColor &border = Qt::transparent);
+    void setColors(const QColor &icon, const QColor &bg, const QColor &hover, const QColor &pressed);
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -97,5 +96,5 @@ private:
     int m_radius = 4;
     bool m_trim = false;
     QPointF m_iconOffset;
-    QColor m_icon, m_bg, m_hover, m_pressed, m_border;
+    QColor m_icon, m_bg, m_hover, m_pressed;
 };

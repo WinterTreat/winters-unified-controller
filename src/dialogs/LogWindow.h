@@ -16,6 +16,7 @@ public:
 protected:
     void paintEvent(QPaintEvent *) override;
     void changeEvent(QEvent *ev) override;
+    bool eventFilter(QObject *obj, QEvent *ev) override;
 
 private:
     void retranslate();

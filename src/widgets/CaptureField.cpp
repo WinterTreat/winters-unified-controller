@@ -173,7 +173,7 @@ void CaptureField::refresh()
     setFlag("listening", m_state != Idle);
 }
 
-// The style sheet gives the button 10 px of padding and a 1 px border on each side (Theme.cpp, #capture).
+// The style sheet leaves 10 px of padding plus 1 screen px (border or padding) on each side (Theme.cpp, #capture).
 void CaptureField::showElided()
 {
     const int room = qMax(0, width() - 2 * Ui::px(10) - 2);

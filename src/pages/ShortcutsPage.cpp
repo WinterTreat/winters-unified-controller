@@ -168,9 +168,7 @@ ShortcutRowWidget::ShortcutRowWidget(const ShortcutInfo &s, bool draft, Theme *t
     auto styleDelete = [theme, red](SvgButton *b) {
         // Red icon on the same faint background as the other buttons.
         QColor fg = theme->foreground();
-        QColor border = fg;
-        border.setAlpha(Theme::boost(30, 0.3));
-        b->setColors(red, Theme::tint(fg, 20), Theme::tint(fg, 42), Theme::tint(fg, 64), border);
+        b->setColors(red, Theme::tint(fg, 25), Theme::tint(fg, 47), Theme::tint(fg, 69));
     };
     if (draft) {
         // A draft has no add button (it is added by itself), only the trash, in the same place as a saved row's.
@@ -262,7 +260,7 @@ ShortcutsPage::ShortcutsPage(ConfigStore *store, Theme *theme, QWidget *parent)
     : QWidget(parent), m_store(store), m_theme(theme), m_monitor(new ControllerMonitor(store, this))
 {
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(Ui::px(28), Ui::px(24), Ui::px(28), Ui::px(28));
+    v->setContentsMargins(Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin());
     v->setSpacing(Ui::px(14));
 
     // Header: back (icon only) · title · [restart] [start/stop] [logs] [settings]

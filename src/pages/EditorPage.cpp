@@ -35,7 +35,8 @@
 #include <QVBoxLayout>
 
 // Sizes of the interface (see Ui.h).
-static int minLabelW() { return Ui::px(110); }   // narrowest column of the virtual controller's names
+static int listInset() { return Ui::px(7); }     // 8 screen px: keeps the names (left) and the scroll bar (right) off the edges
+static int minLabelW() { return Ui::px(110) + listInset(); }   // narrowest column of the virtual controller's names
 static int rowH() { return Ui::px(32); }         // height of a mapping row
 static int groupGap() { return Ui::px(27); }     // space between two groups of a column
 static int btnSize() { return Ui::px(38); }      // header buttons, same size as in the other screens
@@ -74,12 +75,13 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
 {
     auto *h = new QHBoxLayout(this);
     h->setContentsMargins(0, 0, 0, 0);
-    h->setSpacing(Ui::px(16));   // between the name and its capture box
+    h->setSpacing(Ui::px(16) - listInset());   // between the name and its capture box
 
     // The name column is as wide as the longest name needs (EditorPage::syncNameWidth), so no translation gets cut
     // off by the capture box; when the window is too narrow for that, the name wraps onto a second line instead.
     auto *name = m_name = new QLabel(m_label);
     name->setWordWrap(true);
+    name->setContentsMargins(listInset(), 0, 0, 0);
     name->setFixedWidth(minLabelW());
     name->setToolTip(m_dst);   // technical name (evdev), for whoever wants to know
 
@@ -100,9 +102,7 @@ MapRowWidget::MapRowWidget(const CodeLabel &target, ControllerMonitor *monitor, 
     clear->setToolTip(tr("Clear"));
     auto style = [clear, theme] {
         const QColor red("#e5534b"), fg = theme->foreground();
-        QColor border = fg;
-        border.setAlpha(Theme::boost(30, 0.3));
-        clear->setColors(red, Theme::tint(fg, 20), Theme::tint(fg, 42), Theme::tint(fg, 64), border);
+        clear->setColors(red, Theme::tint(fg, 25), Theme::tint(fg, 47), Theme::tint(fg, 69));
     };
     style();
     connect(theme, &Theme::changed, clear, style);
@@ -129,7 +129,7 @@ void MapRowWidget::continueCapture()
 int MapRowWidget::nameWidth() const
 {
     m_name->ensurePolished();   // the font comes from the style sheet
-    return m_name->fontMetrics().horizontalAdvance(m_label) + 2 * m_name->margin() + 2;
+    return m_name->fontMetrics().horizontalAdvance(m_label) + 2 * m_name->margin() + 2 + listInset();
 }
 
 void MapRowWidget::setNameWidth(int w) { m_name->setFixedWidth(w); }
@@ -161,7 +161,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     : QWidget(parent), m_store(store), m_monitor(new ControllerMonitor(store, this)), m_theme(theme)
 {
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(Ui::px(28), Ui::px(20), Ui::px(28), Ui::px(16));
+    v->setContentsMargins(Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin());
     v->setSpacing(Ui::px(8));
 
     // Cabecera
@@ -193,7 +193,6 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     auto *h2 = new QLabel(tr("Physical controller"));
     h2->setObjectName("h2");
     pv->addWidget(h2);
-    auto *nameRow = new QHBoxLayout;
     m_name = new ThemedComboBox;
     // A plain drop-down, like the language one: the name can only be picked, never typed.
     static_cast<ThemedComboBox *>(m_name)->setWheelEnabled(false);
@@ -201,19 +200,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     m_name->setMinimumContentsLength(8);
     m_name->setPlaceholderText(tr("Select a detected controller"));
     m_name->setToolTip(tr("Connected controllers are detected automatically."));
-    // Refresh: looks for connected controllers again and updates the list (without opening it).
-    auto *refresh = m_refresh = new SvgButton("restart.svg");
-    const int fieldH = m_name->sizeHint().height();   // provisional: syncNameWidth() sets the real one once styled
-    refresh->setFixedSize(fieldH, fieldH);
-    refresh->setIconSize(Ui::px(20));
-    refresh->setToolTip(tr("Refresh the list of connected controllers"));
-    auto styleRefresh = [refresh, theme] { refresh->setNeutral(theme->foreground()); };
-    styleRefresh();
-    connect(theme, &Theme::changed, refresh, styleRefresh);
-    nameRow->setSpacing(Ui::px(8));
-    nameRow->addWidget(m_name, 1);
-    nameRow->addWidget(refresh);
-    pv->addLayout(nameRow);
+    pv->addWidget(m_name);
     m_detectInfo = dimLabel({});
     pv->addWidget(m_detectInfo);
     m_autoInfo = dimLabel({});
@@ -255,6 +242,7 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
         gl->setSpacing(Ui::px(4));
         auto *lbl = new QLabel(title);
         lbl->setObjectName("groupTitle");
+        lbl->setContentsMargins(listInset(), 0, 0, 0);
         gl->addWidget(lbl);
         gl->addSpacing(Ui::px(4));
         for (const CodeLabel &t : targets) {
@@ -294,7 +282,10 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     // The list reaches the panel and the buttons, but the scroll bar keeps its distance from both.
     m_scroll->verticalScrollBar()->setStyleSheet(
         QStringLiteral("QScrollBar:vertical { margin: %1px 0; }").arg(listAir()));
-    body->addWidget(m_scroll, 1);
+    auto *listBox = new QHBoxLayout;
+    listBox->setContentsMargins(0, 0, listInset(), 0);   // the scroll bar (and the rows with it) off the right edge
+    listBox->addWidget(m_scroll);
+    body->addLayout(listBox, 1);
     m_scroll->viewport()->installEventFilter(this);
     connect(m_scroll->verticalScrollBar(), &QScrollBar::valueChanged, this, &EditorPage::updateFold);
     connect(m_scroll->verticalScrollBar(), &QScrollBar::rangeChanged, this, [this] {
@@ -325,7 +316,6 @@ EditorPage::EditorPage(ConfigStore *store, Theme *theme, QWidget *parent)
     connect(back, &QPushButton::clicked, this, &EditorPage::finished);
     connect(cancel, &QPushButton::clicked, this, &EditorPage::finished);
     connect(save, &QPushButton::clicked, this, &EditorPage::trySave);
-    connect(refresh, &QAbstractButton::clicked, this, [this] { refreshDetected(true); });
     m_poll = new QTimer(this);   // hotplug: the list follows the controllers being connected / unplugged
     m_poll->setInterval(1500);
     connect(m_poll, &QTimer::timeout, this, [this] { refreshDetected(false); });
@@ -495,9 +485,6 @@ void EditorPage::resizeEvent(QResizeEvent *ev)
 void EditorPage::syncNameWidth()
 {
     if (!isVisible() || m_rowWidgets.isEmpty()) return;
-    m_name->ensurePolished();
-    const int fieldH = m_name->sizeHint().height();   // with the style sheet applied (it sets the font)
-    if (m_refresh->height() != fieldH) m_refresh->setFixedSize(fieldH, fieldH);
     int wanted = 0;
     for (MapRowWidget *w : std::as_const(m_rowWidgets)) wanted = qMax(wanted, w->nameWidth());
     // The scroll area's own width, not the viewport's: that one changes when the scroll bar appears, which would make
@@ -555,7 +542,7 @@ void EditorPage::refreshDetected(bool manual)
     // Do not touch the list while the user is looking at it.
     if (!manual && m_name->view()->isVisible()) return;
 
-    // Start over on a manual refresh, or when a device was plugged in / unplugged since the last look.
+    // Start over when asked to (the screen is being filled), or when a device was plugged in / unplugged since the last look.
     const QStringList nodes = inputNodes();
     if (manual || nodes != m_nodes) SdlProbe::rescan();
     m_nodes = nodes;

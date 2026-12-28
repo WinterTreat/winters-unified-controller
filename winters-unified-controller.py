@@ -568,10 +568,12 @@ def watch_stdin(loop, stop):
     loop.add_reader(fd, on_readable)
 
 
-def running_apps(wanted):
-    """Which of the wanted executables (casefolded names) are running."""
+def running_apps(wanted, pids=None):
+    """Which of the wanted executables (casefolded names) are running, and in which processes.
+    With `pids` only those processes are looked at."""
     found = set()
-    for pid in os.listdir("/proc"):
+    hits = set()
+    for pid in os.listdir("/proc") if pids is None else pids:
         if not pid.isdigit() or int(pid) == os.getpid():
             continue
         try:
@@ -586,7 +588,12 @@ def running_apps(wanted):
             name = re.split(r"[/\\]", raw.decode(errors="ignore"))[-1].casefold()
             if name in wanted:
                 found.add(name)
-    return found
+                hits.add(pid)
+    return found, hits
+
+
+# While paused, how often to look whether the apps have been closed.
+PAUSED_CHECK_S = 0.2
 
 
 # While the app's editor is open it writes the name of the controller being edited to this file (next to the
@@ -686,6 +693,8 @@ async def scan_loop(settings, watcher):
     names = {}       # path -> name (casefolded) of the controller in use
     editing = None   # controller released because the app is editing it
     update = None    # new Settings not applied yet
+    paused = set()   # pause_apps running right now; the app reads the changes from the log
+    paused_pids = set()
 
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
@@ -736,16 +745,16 @@ async def scan_loop(settings, watcher):
             ignored.clear()
         log(f"[*] Changes in {CONFIG_PATH.name} applied ({len(new.shortcuts)} active shortcuts).")
 
-    async def wait():
+    async def wait(interval=None):
         """Waits until the next scan, or less if there is something new to apply."""
         nonlocal update
-        deadline = loop.time() + settings.cfg.get("scan_interval", 1.0)
+        deadline = loop.time() + (interval or settings.cfg.get("scan_interval", 1.0))
         while not stop.is_set() and loop.time() < deadline and edited_controller() == editing:
             update = watcher.poll()
             if update:
                 return
             try:
-                await asyncio.wait_for(stop.wait(), timeout=0.2)
+                await asyncio.wait_for(stop.wait(), timeout=min(0.2, max(0.0, deadline - loop.time())))
             except asyncio.TimeoutError:
                 pass
 
@@ -761,12 +770,19 @@ async def scan_loop(settings, watcher):
             editing = wanted
             await drop({editing})
 
-        running = running_apps(settings.watched) if settings.watched else set()
+        # While paused only the processes already found are checked (cheap, so it can be done often); every process
+        # is looked at again as soon as those are gone.
+        running, paused_pids = running_apps(settings.watched, paused_pids)
+        if not running and settings.watched:
+            running, paused_pids = running_apps(settings.watched)
+        # Logged on every change, also when the service starts with one of the apps already open.
+        if running != paused:
+            log(f"[*] Paused: {', '.join(sorted(running))} is running." if running else "[*] Resumed.")
+            paused = running
         if running:
             if virt is not None:
-                log(f"[*] Paused: {', '.join(sorted(running))} is running.")
                 await release()
-            await wait()
+            await wait(PAUSED_CHECK_S)
             continue
 
         if virt is None:

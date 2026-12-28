@@ -62,7 +62,7 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     : QWidget(parent), m_store(store), m_theme(theme), m_i18n(i18n)
 {
     auto *v = new QVBoxLayout(this);
-    v->setContentsMargins(Ui::px(28), Ui::px(24), Ui::px(28), Ui::px(20));
+    v->setContentsMargins(Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin());
     v->setSpacing(Ui::px(16));
 
     // Header: back (icon only) · title · [restart] [start/stop] [logs]
@@ -304,7 +304,19 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     apv->setSpacing(Ui::px(12));
     auto *aph = new QLabel(tr("Pause for applications"));
     aph->setObjectName("h2");
-    apv->addWidget(aph);
+    // Confirmation next to the title, like the one of the virtual controller's name.
+    m_appsStatus = new QLabel;
+    m_appsStatus->setProperty("ok", true);
+    m_appsStatus->hide();
+    m_appsStatusTimer = new QTimer(this);
+    m_appsStatusTimer->setSingleShot(true);
+    m_appsStatusTimer->setInterval(3000);
+    connect(m_appsStatusTimer, &QTimer::timeout, m_appsStatus, &QWidget::hide);
+    auto *appsTitle = new QHBoxLayout;
+    appsTitle->addWidget(aph);
+    appsTitle->addStretch(1);
+    appsTitle->addWidget(m_appsStatus);
+    apv->addLayout(appsTitle);
     auto *apHelp = new QLabel(tr("Pauses while any is open. Separate with commas."));
     apHelp->setProperty("dim", true);
     apHelp->setWordWrap(true);
@@ -352,9 +364,12 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     connect(abBtn, &QPushButton::clicked, this, [this] { AboutDialog(m_theme, window()).exec(); });
 
     connect(m_pauseApps, &QLineEdit::textEdited, this, &OptionsPage::applyPauseApps);
+    connect(m_pauseApps, &QLineEdit::editingFinished, this, &OptionsPage::confirmPauseApps);
+    connect(m_pauseApps, &QLineEdit::returnPressed, m_pauseApps, &QWidget::clearFocus);
 
     m_pauseApps->setText(m_store->pauseApps().join(", "));
     m_pauseApps->setEnabled(!m_store->readOnly());
+    m_confirmedApps = m_store->pauseApps();
     m_name->setText(m_store->virtualName());
     m_name->setEnabled(!m_store->readOnly());
     refresh();
@@ -382,6 +397,9 @@ void OptionsPage::hideEvent(QHideEvent *ev)
     if (m_name->isModified()) applyName();
     m_nameStatusTimer->stop();
     m_nameStatus->hide();
+    m_appsStatusTimer->stop();
+    m_appsStatus->hide();
+    m_confirmedApps = m_store->pauseApps();   // already saved while typing
     QWidget::hideEvent(ev);
 }
 
@@ -405,6 +423,19 @@ void OptionsPage::applyPauseApps(const QString &text)
         if (!app.isEmpty()) apps << app;
     }
     m_store->setPauseApps(apps);
+}
+
+// Enter, or leaving the field: says what changed since the last time.
+void OptionsPage::confirmPauseApps()
+{
+    const QStringList apps = m_store->pauseApps();
+    if (apps == m_confirmedApps) return;
+    bool added = false;
+    for (const QString &app : apps) added = added || !m_confirmedApps.contains(app, Qt::CaseInsensitive);
+    m_confirmedApps = apps;
+    m_appsStatus->setText(added ? tr("Application added") : tr("List updated"));
+    m_appsStatus->show();
+    m_appsStatusTimer->start();
 }
 
 void OptionsPage::refresh()

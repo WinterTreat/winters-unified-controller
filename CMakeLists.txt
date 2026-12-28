@@ -21,6 +21,8 @@ qt_add_executable(winters-unified-controller-gui
   src/pages/EditorPage.cpp   src/pages/EditorPage.h
   src/pages/OptionsPage.cpp  src/pages/OptionsPage.h
   src/pages/ShortcutsPage.cpp src/pages/ShortcutsPage.h
+  src/pages/TestPage.cpp     src/pages/TestPage.h
+  src/widgets/GamepadView.cpp src/widgets/GamepadView.h
   src/widgets/CaptureField.cpp src/widgets/CaptureField.h
   src/input/KeyboardInhibitor.cpp src/input/KeyboardInhibitor.h
   src/input/ControllerMonitor.cpp src/input/ControllerMonitor.h

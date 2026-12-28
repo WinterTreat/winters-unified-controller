@@ -96,7 +96,7 @@ then log out and back in.
 2. Pick your connected controller from the list.
 3. The controls are filled in automatically when you pick the controller, with A, B, X and Y following the letters SDL reports for it (on PlayStation pads, ✕ ○ □ △). If they come out swapped, press **Xbox** or **Nintendo** to choose the layout. The service can stay running: it releases the controller being edited (games see it directly meanwhile) and applies its mapping when you leave the editor. To change or add any control by hand: click a field and press the matching control on your controller; the next field then starts listening by itself (and the list scrolls along), so you can go through them all in one pass. Press nothing for a few seconds to stop.
 4. Press **Save**.
-5. Press **Start service**. The first time, you'll be asked for your password once; after that, start/stop/restart works without one.
+5. Press **Start service**. The first time, you'll be asked for your password once; after that, start/stop works without one.
 6. Optional: open **Keyboard shortcuts** to create combos that press keys on your keyboard.
 
 > Changes are saved and applied automatically, with no need to restart the service. Changing the virtual controller’s name makes games see it disconnect and reconnect.

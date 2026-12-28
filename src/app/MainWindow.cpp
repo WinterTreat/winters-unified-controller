@@ -11,6 +11,7 @@
 #include "pages/OptionsPage.h"
 #include "core/ServiceController.h"
 #include "pages/ShortcutsPage.h"
+#include "pages/TestPage.h"
 #include "theme/Theme.h"
 #include "theme/Ui.h"
 
@@ -36,8 +37,6 @@
 
 // Sizes of the interface (see Ui.h).
 static int gap() { return Ui::px(16); }
-static int sideMargin() { return Ui::px(28); }
-static int bottomMargin() { return sideMargin(); }   // the + button is the same distance from the bottom edge as from the right one
 static int fabSize() { return Ui::px(56); }        // botón + (agregar control)
 static int btnSize() { return Ui::px(38); }        // botones de la cabecera
 
@@ -73,6 +72,7 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QStri
     connect(m_service, &ServiceController::logLine, m_logs, &LogWindow::appendLine);
     connect(m_service, &ServiceController::connectedChanged, this, &MainWindow::refreshConnected);
     connect(m_service, &ServiceController::stateChanged, this, [this] { updateButtons(); });
+    connect(m_service, &ServiceController::pausedChanged, this, [this] { updateButtons(); });
     connect(m_service, &ServiceController::commandFailed, this, [this](const QString &output) {
         QMessageBox::warning(this, tr("Service error"),
                              tr("The winters-unified-controller service could not be changed.\n\n%1")
@@ -100,9 +100,14 @@ void MainWindow::buildPages()
     m_shortcuts = new ShortcutsPage(m_store, m_theme);
     m_stack->addWidget(m_shortcuts);                         // 3
 
-    // Settings: restart, start/stop, logs. Shortcuts: restart, start/stop, logs, settings.
-    addHeaderButtons(m_options->headerButtons(), BtnRestart | BtnCapture | BtnLogs);
-    addHeaderButtons(m_shortcuts->headerButtons(), BtnRestart | BtnCapture | BtnLogs | BtnSettings);
+    m_test = new TestPage(m_store, m_service, m_theme);
+    m_stack->addWidget(m_test);                              // 4
+
+    // Settings: start/stop, logs. Shortcuts and input test: start/stop, logs, settings.
+    addHeaderButtons(m_options->headerButtons(), BtnCapture | BtnLogs);
+    addHeaderButtons(m_shortcuts->headerButtons(), BtnCapture | BtnLogs | BtnSettings);
+    addHeaderButtons(m_test->headerButtons(), BtnCapture | BtnLogs | BtnSettings);
+    connect(m_test, &TestPage::backRequested, this, [this] { m_stack->setCurrentIndex(0); });
 
     connect(m_editor, &EditorPage::finished, this, [this] { m_stack->setCurrentIndex(0); });
     connect(m_options, &OptionsPage::backRequested, this, [this] { m_stack->setCurrentIndex(0); });
@@ -115,10 +120,11 @@ void MainWindow::retranslateUi()
 {
     const int page = m_stack->currentIndex();
     const EditorSnapshot editing = m_editor->snapshot();
+    const QString tested = m_test->selected();
     clearCardDrag();
     // The old widgets are deleted below; nothing may keep pointing at them.
     m_cards.clear();
-    for (auto *list : {&m_captureBtns, &m_restartBtns, &m_shortcutsBtns, &m_logsBtns, &m_settingsBtns}) list->clear();
+    for (auto *list : {&m_captureBtns, &m_testBtns, &m_shortcutsBtns, &m_logsBtns, &m_settingsBtns}) list->clear();
     while (m_stack->count()) {
         QWidget *w = m_stack->widget(0);
         m_stack->removeWidget(w);
@@ -133,6 +139,7 @@ void MainWindow::retranslateUi()
     rebuildCards();
     updateMinimumSize();
     if (page == 1) m_editor->restore(editing);
+    m_test->select(tested);
     m_stack->setCurrentIndex(page);
 }
 
@@ -158,8 +165,8 @@ void MainWindow::changeEvent(QEvent *ev)
 void MainWindow::updateMinimumSize()
 {
     m_root->ensurePolished();   // applies the style sheet, so the sizeHints use the final fonts
-    const int kTop = Ui::px(24), kBottom = bottomMargin(), kSpacing = Ui::px(14);
-    int w = 2 * sideMargin() + 2 * DeviceCard::baseSize() + gap();
+    const int kTop = Ui::pageMargin(), kBottom = Ui::pageMargin(), kSpacing = Ui::px(14);
+    int w = 2 * Ui::pageMargin() + 2 * DeviceCard::baseSize() + gap();
     // The other screens must fit too.
     for (int i = 0; i < m_stack->count(); ++i) w = qMax(w, m_stack->widget(i)->minimumSizeHint().width());
     const int h = kTop + m_head->sizeHint().height() + kSpacing
@@ -173,7 +180,7 @@ QWidget *MainWindow::buildMainPage(const QString &loadError)
 {
     auto *page = new QWidget;
     auto *v = new QVBoxLayout(page);
-    v->setContentsMargins(sideMargin(), Ui::px(24), sideMargin(), bottomMargin());
+    v->setContentsMargins(Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin());
     v->setSpacing(Ui::px(14));
 
     // Cabecera
@@ -182,10 +189,21 @@ QWidget *MainWindow::buildMainPage(const QString &loadError)
     auto *title = new QLabel(tr("Winter's Unified Controller"));
     title->setObjectName("title");
     title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);   // may be cut off in a narrow window
-    head->addWidget(title, 1, Qt::AlignVCenter);
-    // De izquierda a derecha: reiniciar (solo con el servicio activo), iniciar/detener, atajos, logs, opciones.
-    // Reiniciar va a la izquierda para que al aparecer no mueva el resto de botones.
-    addHeaderButtons(head, BtnRestart | BtnCapture | BtnShortcuts | BtnLogs | BtnSettings);
+    // Title, with the pause notice right under it: together they are centered on the buttons.
+    m_paused = new QLabel;   // why nothing works right now: one of the "pause_apps" is open (see updateButtons)
+    m_paused->setObjectName("paused");
+    m_paused->setTextFormat(Qt::PlainText);
+    m_paused->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);   // cut off like the title
+    m_paused->hide();
+    auto *titleBox = new QVBoxLayout;
+    titleBox->setSpacing(0);
+    titleBox->addStretch(1);
+    titleBox->addWidget(title);
+    titleBox->addWidget(m_paused);
+    titleBox->addStretch(1);
+    head->addLayout(titleBox, 1);
+    // De izquierda a derecha: iniciar/detener, probar mando, atajos, logs, opciones.
+    addHeaderButtons(head, BtnCapture | BtnTest | BtnShortcuts | BtnLogs | BtnSettings);
 
     // Botón + (agregar control): cuadrado de esquinas redondeadas, va en la fila inferior a la derecha
     m_addBtn = new SvgButton("add-controller.svg");
@@ -260,14 +278,13 @@ void MainWindow::addHeaderButtons(QBoxLayout *into, int which)
         return b;
     };
 
-    if (which & BtnRestart) {
-        SvgButton *b = make("restart.svg", tr("Restart service"), m_restartBtns);
-        b->hide();   // visible only while the service is not stopped (updateButtons)
-        connect(b, &QAbstractButton::clicked, this, &MainWindow::restartCapture);
-    }
     if (which & BtnCapture) {
         SvgButton *b = make("start-capture.svg", tr("Start service"), m_captureBtns);
         connect(b, &QAbstractButton::clicked, this, &MainWindow::toggleCapture);
+    }
+    if (which & BtnTest) {
+        SvgButton *b = make("test-input.svg", tr("Test controller"), m_testBtns);
+        connect(b, &QAbstractButton::clicked, this, [this] { m_stack->setCurrentIndex(4); });
     }
     if (which & BtnShortcuts) {
         SvgButton *b = make("shortcuts.svg", tr("Keyboard shortcuts"), m_shortcutsBtns);
@@ -495,18 +512,12 @@ void MainWindow::startCapture()
     m_service->start();
 }
 
-void MainWindow::restartCapture()
-{
-    if (!checkServiceFiles()) return;
-    m_service->restart();
-}
-
 void MainWindow::updateButtons()
 {
     const QColor fg = m_theme->foreground();
 
     // Ajustes, atajos y logs: gris neutro
-    for (const auto &list : {m_settingsBtns, m_shortcutsBtns, m_logsBtns})
+    for (const auto &list : {m_settingsBtns, m_shortcutsBtns, m_logsBtns, m_testBtns})
         for (SvgButton *b : list) b->setNeutral(fg);
 
     // Servicio: gris con play si está parado, rojo con stop si está en marcha
@@ -527,14 +538,11 @@ void MainWindow::updateButtons()
         }
     }
 
-    // Reiniciar: visible mientras el servicio no está parado; activo solo cuando está en marcha
-    // The service applies the changes by itself: the button is only there in case something gets stuck.
-    for (SvgButton *b : m_restartBtns) {
-        b->setVisible(st != ServiceController::Stopped);
-        b->setNeutral(fg);
-        b->setToolTip(tr("Restart service"));
-        b->setEnabled(st == ServiceController::Running && !m_store->readOnly());
-    }
+    // Aviso de pausa
+    const QString apps = m_service->pausedBy();
+    m_paused->setText(tr("Paused while %1 is open.").arg(apps));
+    m_paused->setToolTip(m_paused->text());
+    m_paused->setVisible(st != ServiceController::Stopped && !apps.isEmpty());
 
     // + flotante: color de acento
     const QColor acc = Theme::accent();

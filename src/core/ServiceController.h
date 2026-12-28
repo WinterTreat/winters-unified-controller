@@ -42,6 +42,7 @@ public:
 
     State state() const { return m_state; }
     QSet<QString> connectedNames() const;   // normalized names (InputProbe::normalize)
+    QString pausedBy() const { return m_pausedBy; }   // the "pause_apps" that are open; empty if not paused
 
     // Is winters-unified-controller.service installed? (install.sh puts it in /etc/systemd/system)
     static bool unitInstalled();
@@ -49,7 +50,6 @@ public:
     static bool externalInstanceRunning();
 
     void start();     // systemctl start   (authentication is up to polkit)
-    void restart();   // systemctl restart
     void stop();
 
     // ---- Passwordless access (polkit rule for this user and this unit only), set up on first use
@@ -60,6 +60,7 @@ signals:
     void stateChanged(ServiceController::State state);
     void logLine(const QString &line);
     void connectedChanged();
+    void pausedChanged();
     void commandFailed(const QString &output);   // systemctl / pkexec failed (not counting a cancelled authentication)
 
 private:
@@ -73,6 +74,7 @@ private:
     void detachJournal();
     void onJournalReadyRead();
     void handleLine(const QString &line);
+    void setPausedBy(const QString &apps);
 
     QProcess *m_cmd;       // systemctl start|stop|restart, or pkexec <helper> enable <action> the first time
     QProcess *m_show;      // systemctl show
@@ -85,5 +87,6 @@ private:
     bool m_warnedJournal = false;
     QString m_invocation;
     QByteArray m_buf;
+    QString m_pausedBy;
     QHash<QString, QString> m_paths;   // /dev/input/eventN -> normalized name
 };

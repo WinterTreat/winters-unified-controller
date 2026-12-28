@@ -7,6 +7,7 @@
 
 class ConfigStore;
 class QSocketNotifier;
+struct MapRow;
 struct DeviceInfoRef;
 
 // Watches which controls of the virtual controller are pressed, with the same names and rules that
@@ -35,6 +36,12 @@ public:
     // With `keepRest` the resting positions read by the previous startRaw() are reused, and an axis that is still away
     // from its own is ignored until it gets back: a trigger being let go must not count as a new press.
     int startRaw(const QString &deviceName, bool keepRest = false);
+    // For the input test screen. An empty name reads only the virtual controller; otherwise only that physical
+    // controller, translated with `rows`. Emits inspected() on every report.
+    int startInspect(const QString &deviceName, const QVector<MapRow> &rows);
+    bool isDown(const QString &control) const { return m_down.contains(control); }   // "LT", "SOUTH"...
+    double axis(int code) const;          // virtual axis, -1..1 (triggers 0..1)
+    bool lostDevice() const;              // a device being read was unplugged / removed
     void stop();
     bool isActive() const { return !m_sources.isEmpty(); }
     // After a start() that returned 0: how many device nodes exist but could not be read (permissions), and
@@ -45,6 +52,7 @@ public:
     QString diagnostics() const { return m_diagnostics; }
 
 signals:
+    void inspected();
     void controlPressed(const QString &name);    // e.g. "LT"
     void controlReleased(const QString &name);
     void rawPressed(const QString &code);        // e.g. "BTN_SOUTH", "ABS_X" (startRaw only)

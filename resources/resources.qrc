@@ -12,5 +12,8 @@
     <file alias="restart.svg">restart.svg</file>
     <file alias="edit.svg">edit.svg</file>
     <file alias="delete.svg">delete.svg</file>
+    <file alias="test-input.svg">test-input.svg</file>
+    <file alias="pad-body.svg">pad-body.svg</file>
+    <file alias="pad-outline.svg">pad-outline.svg</file>
   </qresource>
 </RCC>

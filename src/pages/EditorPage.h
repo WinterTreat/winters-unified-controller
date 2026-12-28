@@ -10,7 +10,6 @@ class CaptureField;
 class QResizeEvent;
 class ControllerMonitor;
 class QComboBox;
-class SvgButton;
 class Theme;
 class QLabel;
 class QVBoxLayout;
@@ -114,7 +113,6 @@ private:
     QString m_picked;   // controller the rows belong to: choosing it again does not map over them
     QLabel *m_title;
     QComboBox *m_name;
-    SvgButton *m_refresh = nullptr;   // square button next to the name: as tall as the field
     QLabel *m_detectInfo;
     QLabel *m_autoInfo;   // outcome of the last automatic mapping
     QLabel *m_hiddenNote;

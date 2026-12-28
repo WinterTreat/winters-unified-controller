@@ -128,6 +128,19 @@ struct DeviceInfoRef {
     QSet<Code> invert;
 };
 
+static DeviceInfoRef refFromRows(const QVector<MapRow> &rows)
+{
+    DeviceInfoRef r;
+    for (const MapRow &row : rows) {
+        const auto src = codeTable().constFind(row.src.trimmed().toUpper());
+        const auto dst = codeTable().constFind(row.dst.trimmed().toUpper());
+        if (src == codeTable().cend() || dst == codeTable().cend()) continue;
+        r.table.insert(src.value(), dst.value());
+        if (row.invert) r.invert.insert(src.value());
+    }
+    return r;
+}
+
 struct ControllerMonitor::Source {
     int fd = -1;
     QSocketNotifier *notifier = nullptr;
@@ -194,20 +207,45 @@ int ControllerMonitor::start()
         if (!d.enabled) continue;   // the script ignores disabled controllers
         const QString key = InputProbe::normalize(d.name);
         if (key == virt) continue;
-        DeviceInfoRef r;
-        for (const MapRow &row : d.rows) {
-            const auto src = codeTable().constFind(row.src.trimmed().toUpper());
-            const auto dst = codeTable().constFind(row.dst.trimmed().toUpper());
-            if (src == codeTable().cend() || dst == codeTable().cend()) continue;
-            r.table.insert(src.value(), dst.value());
-            if (row.invert) r.invert.insert(src.value());
-        }
+        const DeviceInfoRef r = refFromRows(d.rows);
         if (!r.table.isEmpty()) wanted.insert(key, r);
     }
 
     return scan(wanted, true, QString("\"%1\" (%2:%3)").arg(m_store->virtualName())
                                                        .arg(m_store->virtualVendor(), 4, 16, QChar('0'))
                                                        .arg(m_store->virtualProduct(), 4, 16, QChar('0')));
+}
+
+int ControllerMonitor::startInspect(const QString &deviceName, const QVector<MapRow> &rows)
+{
+    stop();
+    m_raw = false;
+    m_denied = 0;
+    m_virtualPresent = false;
+    const bool isVirtual = deviceName.isEmpty();
+    const QString name = isVirtual ? m_store->virtualName() : deviceName;
+    DeviceInfoRef r = refFromRows(rows);
+    r.isVirtual = isVirtual;
+    return scan({{InputProbe::normalize(name), r}}, isVirtual, QString("\"%1\"").arg(name));
+}
+
+double ControllerMonitor::axis(int code) const
+{
+    const Range r = virtualRanges().value(code, {0, 0});
+    double best = 0;
+    for (const Source *s : m_sources) {
+        const double v = s->vaxes.value(code, 0);
+        const double n = r.max ? v / (v < 0 ? -r.min : r.max) : 0;
+        if (qAbs(n) > qAbs(best)) best = n;
+    }
+    return best;
+}
+
+bool ControllerMonitor::lostDevice() const
+{
+    for (const Source *s : m_sources)
+        if (!s->notifier->isEnabled()) return true;
+    return false;
 }
 
 int ControllerMonitor::startRaw(const QString &deviceName, bool keepRest)
@@ -428,6 +466,7 @@ void ControllerMonitor::onReadable(Source *s)
                 if (e.code == SYN_REPORT) {
                     evaluate(s);
                     if (s->dead) return;   // a listener stopped us while handling that
+                    if (!s->ref.isRaw) emit inspected();
                 }
                 continue;
             }

@@ -14,6 +14,7 @@ class DeviceCard;
 class EditorPage;
 class OptionsPage;
 class ShortcutsPage;
+class TestPage;
 class QBoxLayout;
 class QFrame;
 class QGridLayout;
@@ -53,7 +54,6 @@ private:
     void updateMinimumSize();
     void toggleCapture();
     void startCapture();
-    void restartCapture();
     bool checkServiceFiles();
     void confirmDelete(int index);
     // Reordering by dragging a card onto another one.
@@ -62,9 +62,9 @@ private:
     void finishCardDrag(const QPoint &globalPos);
     void clearCardDrag();
     int cardAt(const QPoint &globalPos) const;   // -1 = none
-    // Header buttons (restart, start/stop, shortcuts, logs, settings). Every page that shows some of them
+    // Header buttons (start/stop, input test, shortcuts, logs, settings). Every page that shows some of them
     // gets its own instances; updateButtons() keeps all of them in sync with the service state.
-    enum HeaderButton { BtnRestart = 1, BtnCapture = 2, BtnShortcuts = 4, BtnLogs = 8, BtnSettings = 16 };
+    enum HeaderButton { BtnTest = 1, BtnCapture = 2, BtnShortcuts = 4, BtnLogs = 8, BtnSettings = 16 };
     void addHeaderButtons(QBoxLayout *into, int which);
 
     ConfigStore *m_store;
@@ -77,16 +77,18 @@ private:
     EditorPage *m_editor;
     OptionsPage *m_options;
     ShortcutsPage *m_shortcuts;
+    TestPage *m_test;
 
     QScrollArea *m_scroll;
     QWidget *m_cardsHost;
     QGridLayout *m_grid;
     QLabel *m_empty;
+    QLabel *m_paused = nullptr;   // "paused while ... is open"
     QLayout *m_head = nullptr;
     QLayout *m_foot = nullptr;
     SvgButton *m_addBtn;        // + abajo a la derecha
     QVector<SvgButton *> m_captureBtns;    // iniciar / detener el servicio
-    QVector<SvgButton *> m_restartBtns;    // reiniciar (solo con el servicio activo)
+    QVector<SvgButton *> m_testBtns;       // probar mando
     QVector<SvgButton *> m_shortcutsBtns;
     QVector<SvgButton *> m_logsBtns;
     QVector<SvgButton *> m_settingsBtns;

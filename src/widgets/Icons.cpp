@@ -242,22 +242,18 @@ void SvgButton::setIconResource(const QString &resource)
     update();
 }
 
-void SvgButton::setColors(const QColor &icon, const QColor &bg, const QColor &hover, const QColor &pressed,
-                          const QColor &border)
+void SvgButton::setColors(const QColor &icon, const QColor &bg, const QColor &hover, const QColor &pressed)
 {
     m_icon = icon;
     m_bg = bg;
     m_hover = hover;
     m_pressed = pressed;
-    m_border = border;
     update();
 }
 
 void SvgButton::setNeutral(const QColor &fg)
 {
-    QColor border = fg;
-    border.setAlpha(Theme::boost(30, 0.3));
-    setColors(fg, Theme::tint(fg, 20), Theme::tint(fg, 42), Theme::tint(fg, 64), border);
+    setColors(fg, Theme::tint(fg, 25), Theme::tint(fg, 47), Theme::tint(fg, 69));
 }
 
 void SvgButton::paintEvent(QPaintEvent *)
@@ -270,11 +266,8 @@ void SvgButton::paintEvent(QPaintEvent *)
     if (isDown()) fill = m_pressed;
     else if (underMouse()) fill = m_hover;
 
-    // Without a border the background fills the whole button (so its edges are exactly the widget's
-    // edges); with a border the 1 px line is centered half a pixel inside.
-    const bool hasBorder = m_border.alpha() > 0;
-    const QRectF r = hasBorder ? QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5) : QRectF(rect());
-    p.setPen(hasBorder ? QPen(m_border, 1) : QPen(Qt::NoPen));
+    const QRectF r(rect());
+    p.setPen(Qt::NoPen);
     p.setBrush(fill);
     if (m_shape == Circle) p.drawEllipse(r);
     else p.drawRoundedRect(r, m_radius, m_radius);

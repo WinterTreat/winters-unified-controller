@@ -279,9 +279,9 @@ QString Theme::styleSheet() const
     const QColor fg = foreground();
     // Fondo opaco para las listas desplegables (los popups no pueden ser translúcidos)
     const QColor popup(
-        qRound(m_color.red() * 0.9 + fg.red() * 0.1),
-        qRound(m_color.green() * 0.9 + fg.green() * 0.1),
-        qRound(m_color.blue() * 0.9 + fg.blue() * 0.1));
+        qRound(m_color.red() * 0.88 + fg.red() * 0.12),
+        qRound(m_color.green() * 0.88 + fg.green() * 0.12),
+        qRound(m_color.blue() * 0.88 + fg.blue() * 0.12));
     const QColor acc = accent();
 
     QString css = QStringLiteral(R"(
@@ -291,6 +291,7 @@ QWidget#Root { background: transparent; }
 #Root QLabel#title { font-size: 22px; font-weight: 600; }
 #Root QLabel#h2 { font-size: 15px; font-weight: 600; }
 #Root QLabel#groupTitle { font-size: 12px; font-weight: 600; color: @DIM@; }
+#Root QLabel#paused { font-weight: 600; color: @ACCT@; }
 #Root QLabel#cardName { font-size: 15px; font-weight: 600; }
 #Root QLabel#cardName[off="true"] { color: @DIM@; }
 #Root QLabel[error="true"] { color: @ERR@; }
@@ -298,27 +299,27 @@ QWidget#Root { background: transparent; }
 #Root QLabel#banner { background: rgba(224,70,70,60); border: 1px solid #e04646; border-radius: 4px; padding: 8px 12px; }
 
 #Root QFrame#card, #Root QFrame#panel {
-    background: @CARD@; border: 1px solid @BORDER@; border-radius: 6px;
+    background: @CARD@; border: none; border-radius: 6px;
 }
 #Root QFrame#card:hover { background: @CARDH@; }
 
 #Root QPushButton {
-    color: @FG@; background: @FIELD@; border: 1px solid @BORDER@;
-    border-radius: 4px; padding: 7px 14px; font-size: 13px;
+    color: @FG@; background: @FIELD@; border: none;
+    border-radius: 4px; padding: @BTNPAD@; font-size: 13px;
 }
 #Root QPushButton:hover { background: @HOVER@; }
 #Root QPushButton:pressed { background: @PRESSED@; }
-#Root QPushButton#primary { background: @ACC@; color: @ONACC@; border: none; font-weight: 600; }
+#Root QPushButton#primary { background: @ACC@; color: @ONACC@; border: none; padding: 7px 14px; font-weight: 600; }
 #Root QPushButton#primary:hover { background: @ACCH@; }
-#Root QPushButton[danger="true"]:hover { background: rgba(224,70,70,70); border-color: #e04646; }
-#Root QPushButton[small="true"] { padding: 4px 10px; font-size: 12px; }
+#Root QPushButton[danger="true"]:hover { background: rgba(224,70,70,70); border: 1px solid #e04646; padding: 7px 14px; }
+#Root QPushButton[small="true"] { padding: @SMALLPAD@; font-size: 12px; }
 
 #Root QLineEdit, #Root QComboBox {
-    color: @FG@; background: @FIELD@; border: 1px solid @BORDER@; border-radius: 4px;
-    padding: 6px 8px; font-size: 13px; selection-background-color: @ACC@; selection-color: @ONACC@;
+    color: @FG@; background: @FIELD@; border: none; border-radius: 4px;
+    padding: @FIELDPAD@; font-size: 13px; selection-background-color: @ACC@; selection-color: @ONACC@;
 }
-#Root QLineEdit:focus, #Root QComboBox:focus { border-color: @ACC@; }
-#Root QLineEdit[invalid="true"] { border-color: #e04646; }
+#Root QLineEdit:focus, #Root QComboBox:focus { border: 1px solid @ACC@; padding: 6px 8px; }
+#Root QLineEdit[invalid="true"] { border: 1px solid #e04646; padding: 6px 8px; }
 #Root QComboBox { combobox-popup: 0; }   /* the list opens right below the field, not over it */
 #Root QComboBox[open="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 #Root QComboBox::drop-down { border: none; width: 24px; }
@@ -339,12 +340,12 @@ QWidget#Root { background: transparent; }
 
 /* Click-to-capture fields of the shortcuts screen (CaptureField) */
 #Root QPushButton#capture {
-    text-align: left; padding: 6px 10px; background: @FIELD@; border: 1px solid @BORDER@; font-size: 13px;
+    text-align: left; padding: @CAPPAD@; background: @FIELD@; border: none; font-size: 13px;
 }
 #Root QPushButton#capture:hover { background: @HOVER@; }
 #Root QPushButton#capture[empty="true"] { color: @DIM@; }
-#Root QPushButton#capture[listening="true"] { border-color: @ACC@; color: @ACCT@; background: @FIELD@; }
-#Root QPushButton#capture[invalid="true"] { border-color: #e04646; }
+#Root QPushButton#capture[listening="true"] { border: 1px solid @ACC@; padding: 6px 10px; color: @ACCT@; background: @FIELD@; }
+#Root QPushButton#capture[invalid="true"] { border: 1px solid #e04646; padding: 6px 10px; }
 #Root QPushButton#capture[error="true"] { color: @ERR@; }
 
 #Root QCheckBox { color: @FG@; spacing: 6px; }
@@ -366,6 +367,13 @@ QWidget#Root { background: transparent; }
 )");
 
     css = Ui::scaleCss(css);   // every "<n>px" is scaled (before any path is inserted)
+    // Boxes have no border (a transparent one leaves their edges blurry). Their padding is 1 screen px bigger instead,
+    // so they keep the same size when a state (focus, invalid...) adds its 1 px colored border.
+    auto pad = [](int v, int h) { return QString("%1px %2px").arg(Ui::px(v) + 1).arg(Ui::px(h) + 1); };
+    css.replace("@BTNPAD@", pad(7, 14));
+    css.replace("@SMALLPAD@", pad(4, 10));
+    css.replace("@FIELDPAD@", pad(6, 8));
+    css.replace("@CAPPAD@", pad(6, 10));
     {
         const SliderMetrics sm = Theme::sliderMetrics();
         css.replace("@SBW@", QString::number(Theme::scrollBarWidth()));
@@ -386,13 +394,13 @@ QWidget#Root { background: transparent; }
         return rgba(c, c.alpha());
     };
     css.replace("@DIM@", rgba(fg, boost(150, 0.75)));
-    css.replace("@CARDH@", surface(27));   // card under the mouse: a slightly lighter grey
-    css.replace("@CARD@", surface(14));
+    css.replace("@CARDH@", surface(31));   // card under the mouse: a slightly lighter grey
+    css.replace("@CARD@", surface(18));
     css.replace("@POPBORDER@", mixColors(m_color, fg, 30 / 255.0).name());   // @BORDER@ over the window, as a solid color
     css.replace("@BORDER@", rgba(fg, boost(30, 0.3)));
-    css.replace("@PRESSED@", surface(30));
-    css.replace("@FIELD@", surface(20));
-    css.replace("@HOVER@", surface(42));
+    css.replace("@PRESSED@", surface(35));
+    css.replace("@FIELD@", surface(25));
+    css.replace("@HOVER@", surface(47));
     css.replace("@POPUP@", popup.name());
     css.replace("@ONACC@", onAccent().name());
     css.replace("@ACCT@", accentText().name());

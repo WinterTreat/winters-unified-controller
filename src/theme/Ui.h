@@ -11,6 +11,9 @@ constexpr qreal kScale = 1.2;
 // A length in layout pixels (the sizes written in the code) converted to screen pixels.
 inline int px(int v) { return qRound(v * kScale); }
 
+// Space between the edges of every window / screen and its content, the same on all four sides.
+inline int pageMargin() { return px(20); }
+
 // Converts every "<n>px" of a style sheet (font sizes, paddings, radii, widths...).
 QString scaleCss(const QString &css);
 
