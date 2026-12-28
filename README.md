@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="resources/winters-unified-controller-gui.svg" alt="Winter's Unified Controller logo" width="128">
-
 # Winter's Unified Controller
+
+<img src="resources/winters-unified-controller-gui.svg" alt="Winter's Unified Controller logo" width="128">
 
 **All your controllers, one virtual gamepad.**
 
@@ -12,22 +12,22 @@ Got more than one controller? This app turns them into a single virtual one on L
 
 ![Main window](docs/images/main-window.png)
 
-## ✨ What it can do
+## What it can do
 
-- 🎮 **One virtual controller** that stays there, even with nothing plugged in.
-- 🗺️ **Custom mapping** for each controller, filled in automatically.
-- 👆 **Press to assign:** just hit the button you want, no codes to type.
-- ⌨️ **Keyboard shortcuts** triggered by controller combos.
-- 🙈 **No duplicates:** your real controller is hidden while in use.
-- 🧪 **Test screen** to check that everything responds.
-- ⏸️ **Auto-pause** while the apps you choose are running.
-- 🎨 **Make it yours:** light or dark, accent color and background.
-- 🌍 **Speaks English and Spanish.**
+- **One virtual controller** that stays there, even with nothing plugged in.
+- **Custom mapping** for each controller, filled in automatically.
+- **Press to assign:** just hit the button you want, no codes to type.
+- **Keyboard shortcuts** triggered by controller combos.
+- **No duplicates:** your real controller is hidden while in use.
+- **Test screen** to check that everything responds.
+- **Auto-pause** while the apps you choose are running.
+- **Make it yours:** light or dark, accent color and background.
+- **Speaks English and Spanish.**
 
-## 📋 Requirements
+## Requirements
 
 - Linux with **systemd**
-- **Arch Linux or a derivative** (CachyOS, EndeavourOS, Manjaro...) if you want the automatic installer. On another distro? See [Other distributions](#-other-distributions).
+- **Arch Linux or a derivative** (CachyOS, EndeavourOS, Manjaro...) if you want the automatic installer. On another distro? See [Other distributions](#other-distributions).
 - The `uinput` kernel module (the service loads it for you)
 
 Dependencies (don't worry, `install.sh` grabs them for you with `pacman`):
@@ -39,7 +39,7 @@ sdl3 kwindowsystem python python-evdev polkit wayland wayland-protocols
 
 With a translucent background, KDE Plasma (with its **Blur** desktop effect on) blurs what is behind the cards and buttons. Elsewhere they become more solid instead.
 
-## 🚀 Installation
+## Installation
 
 Run this as your **normal user** (not root). It'll ask for `sudo` when it needs it.
 
@@ -67,7 +67,7 @@ When it's done, open **Winter's Unified Controller** from your app menu (or run 
 
 </details>
 
-## 🗑️ Uninstall
+## Uninstall
 
 ```bash
 ./uninstall.sh        # add -y to skip the confirmation
@@ -79,11 +79,11 @@ This removes the service, the app and the polkit rule. Your settings in `~/.conf
 rm -rf ~/.config/winters-unified-controller
 ```
 
-## 🐧 Other distributions
+## Other distributions
 
 The installer can only fetch packages with `pacman`. On other distros, install the equivalent packages yourself (Qt6 base/svg/tools/wayland, SDL3, CMake, Python 3 with `evdev`, polkit), then run `./install.sh`. It builds with CMake and needs Qt ≥ 6.4.
 
-## 🛠️ Project structure
+## Project structure
 
 <details>
 <summary>Curious about the code? Take a peek</summary>
@@ -103,12 +103,10 @@ translations/  one .ts file per language
 packaging/     desktop entry and permissions
 ```
 
-The interface and the service do not call each other: the interface writes `controllers.json`, and controls the service through systemd.
-
 The interface and the service don't talk to each other directly: the interface writes `controllers.json` and controls the service through systemd.
 
 </details>
 
-## 🤝 Contributing
+## Contributing
 
 Issues and pull requests are welcome!
