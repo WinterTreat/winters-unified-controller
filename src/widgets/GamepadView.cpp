@@ -8,6 +8,8 @@
 
 #include <linux/input-event-codes.h>
 
+#include <QtMath>
+
 #include <cmath>
 
 // ---- Layout -------------------------------------------------------------------------------------------------
@@ -53,6 +55,7 @@ GamepadView::GamepadView(const ControllerMonitor *monitor, Theme *theme, QWidget
       m_body(QStringLiteral(":/icons/pad-body.svg")), m_outline(QStringLiteral(":/icons/pad-outline.svg"))
 {
     connect(monitor, &ControllerMonitor::inspected, this, QOverload<>::of(&QWidget::update));
+    if (m_stats) connect(monitor, &ControllerMonitor::inspected, this, [this] { ++m_reports; });
     connect(theme, &Theme::changed, this, QOverload<>::of(&QWidget::update));
 }
 
@@ -65,6 +68,8 @@ void GamepadView::setExtraHeight(int h)
 
 void GamepadView::paintEvent(QPaintEvent *)
 {
+    QElapsedTimer paintClock;
+    paintClock.start();
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const QRectF &view = kView;
@@ -88,7 +93,27 @@ void GamepadView::paintEvent(QPaintEvent *)
     // The SVGs are 1024 x 1024: where that whole square falls on the widget.
     const QRectF svg(box.topLeft() - view.topLeft() * k, QSizeF(1024, 1024) * k);
 
-    Icons::drawTinted(p, m_body, svg, alpha(22));
+    // The two SVG layers are rebuilt only when the size, the screen scale or the colors change.
+    const qreal dpr = devicePixelRatioF();
+    const QSize pixels(qCeil(width() * dpr), qCeil(height() * dpr));
+    const QColor bodyColor = alpha(22), outlineColor = blend(1.0 / 3);
+    if (m_bodyLayer.size() != pixels || m_bodyLayer.devicePixelRatio() != dpr || m_layerRect != svg
+        || m_bodyColor != bodyColor.rgba() || m_outlineColor != outlineColor.rgba()) {
+        auto layer = [&](QSvgRenderer &renderer, const QColor &color) {
+            QPixmap pm(pixels);
+            pm.setDevicePixelRatio(dpr);
+            pm.fill(Qt::transparent);
+            QPainter lp(&pm);
+            Icons::drawTinted(lp, renderer, svg, color);
+            return pm;
+        };
+        m_bodyLayer = layer(m_body, bodyColor);
+        m_outlineLayer = layer(m_outline, outlineColor);
+        m_layerRect = svg;
+        m_bodyColor = bodyColor.rgba();
+        m_outlineColor = outlineColor.rgba();
+    }
+    p.drawPixmap(0, 0, m_bodyLayer);
 
     p.translate(box.topLeft());
     p.scale(k, k);
@@ -217,5 +242,18 @@ void GamepadView::paintEvent(QPaintEvent *)
 
     // Last, and opaque: the outline stays on top of everything.
     p.resetTransform();
-    Icons::drawTinted(p, m_outline, svg, blend(1.0 / 3));
+    p.drawPixmap(0, 0, m_outlineLayer);
+
+    if (m_stats) {
+        ++m_frames;
+        m_paintNs += paintClock.nsecsElapsed();
+        if (!m_statsClock.isValid()) m_statsClock.start();
+        if (m_statsClock.elapsed() >= 1000) {
+            const double seconds = m_statsClock.restart() / 1000.0;
+            qInfo("input: %.0f reports/s | screen: %.0f fps | paint: %.1f ms",
+                  m_reports / seconds, m_frames / seconds, m_paintNs / 1e6 / m_frames);
+            m_reports = m_frames = 0;
+            m_paintNs = 0;
+        }
+    }
 }

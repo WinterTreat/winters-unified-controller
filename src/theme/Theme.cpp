@@ -288,11 +288,11 @@ QString Theme::styleSheet() const
 QWidget#Root { background: transparent; }
 #Root QLabel { color: @FG@; background: transparent; font-size: 13px; }
 #Root QLabel[dim="true"], #Root QLabel[off="true"] { color: @DIM@; }
-#Root QLabel#title { font-size: 22px; font-weight: 600; }
-#Root QLabel#h2 { font-size: 15px; font-weight: 600; }
-#Root QLabel#groupTitle { font-size: 12px; font-weight: 600; color: @DIM@; }
-#Root QLabel#paused { font-weight: 600; color: @ACCT@; }
-#Root QLabel#cardName { font-size: 15px; font-weight: 600; }
+#Root QLabel#title { font-size: 22px; font-weight: 500; }
+#Root QLabel#h2 { font-size: 15px; font-weight: 500; }
+#Root QLabel#groupTitle { font-size: 12px; font-weight: 500; color: @DIM@; }
+#Root QLabel#paused { font-weight: 400; color: @ACCT@; }
+#Root QLabel#cardName { font-size: 15px; font-weight: 500; }
 #Root QLabel#cardName[off="true"] { color: @DIM@; }
 #Root QLabel[error="true"] { color: @ERR@; }
 #Root QLabel[ok="true"] { color: @OK@; }
@@ -309,7 +309,7 @@ QWidget#Root { background: transparent; }
 }
 #Root QPushButton:hover { background: @HOVER@; }
 #Root QPushButton:pressed { background: @PRESSED@; }
-#Root QPushButton#primary { background: @ACC@; color: @ONACC@; border: none; padding: 7px 14px; font-weight: 600; }
+#Root QPushButton#primary { background: @ACC@; color: @ONACC@; border: none; padding: 7px 14px; font-weight: 400; }
 #Root QPushButton#primary:hover { background: @ACCH@; }
 #Root QPushButton[danger="true"]:hover { background: rgba(224,70,70,70); border: 1px solid #e04646; padding: 7px 14px; }
 #Root QPushButton[small="true"] { padding: @SMALLPAD@; font-size: 12px; }
