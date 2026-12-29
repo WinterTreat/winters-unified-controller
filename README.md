@@ -4,7 +4,7 @@
 
 <img src="resources/winters-unified-controller-gui.svg" alt="Winter's Unified Controller logo" width="128">
 <br>
-<br>
+
 **All your controllers, one virtual gamepad.**
 
 </div>
