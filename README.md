@@ -4,6 +4,7 @@
 
 <img src="resources/winters-unified-controller-gui.svg" alt="Winter's Unified Controller logo" width="128">
 <br>
+<br>
 
 **All your controllers, one virtual gamepad.**
 
@@ -36,8 +37,6 @@ Dependencies (don't worry, `install.sh` grabs them for you with `pacman`):
 base-devel cmake pkgconf qt6-base qt6-svg qt6-tools qt6-translations qt6-wayland
 sdl3 kwindowsystem python python-evdev polkit wayland wayland-protocols
 ```
-
-With a translucent background, KDE Plasma (with its **Blur** desktop effect on) blurs what is behind the cards and buttons. Elsewhere they become more solid instead.
 
 ## Installation
 
@@ -82,7 +81,3 @@ rm -rf ~/.config/winters-unified-controller
 ## Other distributions
 
 The installer can only fetch packages with `pacman`. On other distros, install the equivalent packages yourself (Qt6 base/svg/tools/wayland, SDL3, CMake, Python 3 with `evdev`, polkit), then run `./install.sh`. It builds with CMake and needs Qt ≥ 6.4.
-
-## Contributing
-
-Issues and pull requests are welcome!
