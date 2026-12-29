@@ -2,8 +2,9 @@
 
 <div align="center">
 
-<img src="resources/winters-unified-controller-gui.svg" alt="Winter's Unified Controller logo" width="128">
-<br>
+<p>
+  <img src="resources/winters-unified-controller-gui.svg" alt="Winter's Unified Controller logo" width="128">
+</p>
 
 **All your controllers, one virtual gamepad.**
 
