@@ -24,8 +24,6 @@ public:
     void flush();                                              // write now if there are pending changes
 
 private:
-    void seedFromLegacy();
-
     QString m_path;
     QJsonObject m_root;
     QTimer m_timer;

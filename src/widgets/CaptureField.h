@@ -20,7 +20,7 @@ class ControllerMonitor;
 // Keyboard mode captures keys of the keyboard; Controller mode captures the controls of the virtual controller
 // through a ControllerMonitor. Physical mode captures ONE raw control (BTN_SOUTH, ABS_X...) of a specific physical
 // controller, whose name is given by setDeviceNameProvider(). All produce the names that
-// winters-unified-controller.py understands.
+// the capture daemon understands.
 class CaptureField : public QPushButton {
     Q_OBJECT
 public:

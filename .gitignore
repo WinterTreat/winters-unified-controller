@@ -1,13 +1,6 @@
-# Python
-__pycache__/
-*.py[cod]
-*.pyo
-.venv/
-venv/
-.env
-
 # CMake
 build/
+build-*/
 cmake-build-*/
 CMakeFiles/
 CMakeCache.txt

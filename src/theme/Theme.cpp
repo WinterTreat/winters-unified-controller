@@ -86,10 +86,7 @@ Theme::Theme(AppSettings *settings, QObject *parent) : QObject(parent), m_settin
     QColor c(m_settings->value("background/color", kDefaultColor).toString());
     m_color = c.isValid() ? c : QColor(kDefaultColor);
     m_opacity = qBound(kMinOpacity, m_settings->value("background/opacity", 100).toInt(100), 100);
-    // "accent/color"; older versions called the same value "gamepad/color" (captured controller icon): keep it.
-    QJsonValue stored = m_settings->value("accent/color");
-    if (stored.isUndefined() || stored.isNull()) stored = m_settings->value("gamepad/color", kDefaultAccent);
-    QColor g(stored.toString());
+    const QColor g(m_settings->value("accent/color", kDefaultAccent).toString());
     accentRef() = g.isValid() ? QColor(g.red(), g.green(), g.blue()) : QColor(kDefaultAccent);
     save();   // makes sure the keys exist in settings.json
 }

@@ -23,7 +23,7 @@
 static int btnSize() { return Ui::px(38); }
 static int fabSize() { return Ui::px(56); }
 
-// ---- What winters-unified-controller.py accepts ---------------------------------------------
+// ---- What the capture daemon accepts ---------------------------------------------
 
 // Names of the virtual controller's controls usable in a combo (CONTROL_ALIASES + the BTN_* of the profile).
 static const QStringList &comboControls()

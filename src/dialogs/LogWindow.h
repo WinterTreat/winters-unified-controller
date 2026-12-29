@@ -6,7 +6,7 @@ class QLabel;
 class QPlainTextEdit;
 class QPushButton;
 
-// Ventana aparte con los logs de winters-unified-controller.py. Conserva el texto aunque se cierre.
+// Ventana aparte con los logs de la captura. Conserva el texto aunque se cierre.
 class LogWindow : public QWidget {
     Q_OBJECT
 public:

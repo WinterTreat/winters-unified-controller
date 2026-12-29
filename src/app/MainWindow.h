@@ -4,7 +4,7 @@
 #include <QWidget>
 #include <QVector>
 
-class ServiceController;
+class CaptureController;
 class ConfigStore;
 class I18n;
 class LogWindow;
@@ -15,6 +15,7 @@ class EditorPage;
 class OptionsPage;
 class ShortcutsPage;
 class TestPage;
+class Tray;
 class QBoxLayout;
 class QFrame;
 class QGridLayout;
@@ -30,6 +31,8 @@ class MainWindow : public QWidget {
 public:
     MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QString &loadError, QWidget *parent = nullptr);
     ~MainWindow() override;
+
+    void open();   // shows the window, also from the tray or from a second launch
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -54,7 +57,7 @@ private:
     void updateMinimumSize();
     void toggleCapture();
     void startCapture();
-    bool checkServiceFiles();
+    void quit();   // stops the capture, restores the controllers and leaves
     void confirmDelete(int index);
     // Reordering by dragging a card onto another one.
     void startCardDrag(int index, const QPoint &grabbedAt);
@@ -63,7 +66,7 @@ private:
     void clearCardDrag();
     int cardAt(const QPoint &globalPos) const;   // -1 = none
     // Header buttons (start/stop, input test, shortcuts, logs, settings). Every page that shows some of them
-    // gets its own instances; updateButtons() keeps all of them in sync with the service state.
+    // gets its own instances; updateButtons() keeps all of them in sync with the capture state.
     enum HeaderButton { BtnTest = 1, BtnCapture = 2, BtnShortcuts = 4, BtnLogs = 8, BtnSettings = 16 };
     void addHeaderButtons(QBoxLayout *into, int which);
 
@@ -92,7 +95,10 @@ private:
     QVector<SvgButton *> m_shortcutsBtns;
     QVector<SvgButton *> m_logsBtns;
     QVector<SvgButton *> m_settingsBtns;
-    ServiceController *m_service;
+    CaptureController *m_capture;
+    Tray *m_tray = nullptr;
+    bool m_sessionEnding = false;
+    bool m_quitting = false;   // quit() closes the windows: they must not go to the tray then
     LogWindow *m_logs;
     QVector<DeviceCard *> m_cards;
     int m_cols = 0;

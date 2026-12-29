@@ -91,7 +91,7 @@ private:
     void clearBindings();
     // Fills the rows from what SDL knows about the chosen controller.
     void autoMap(AutoMap::Face face, int attempt = 0);
-    // Tells a running service which controller is being edited, so it lets go of it (see "editing" in the script).
+    // Tells a running capture which controller is being edited, so it lets go of it (see "editing" in the daemon).
     void holdController();
     void releaseController();
     void selectName(const QString &name);

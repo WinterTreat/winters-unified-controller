@@ -11,13 +11,13 @@ struct MapRow;
 struct DeviceInfoRef;
 
 // Watches which controls of the virtual controller are pressed, with the same names and rules that
-// winters-unified-controller.py uses for the combos of a shortcut (LT, RT, LB, DPAD_UP, LS_LEFT...).
+// the capture daemon uses for the combos of a shortcut (LT, RT, LB, DPAD_UP, LS_LEFT...).
 //
 // Two kinds of devices are read (evdev, read-only: nothing is grabbed):
-//  * The virtual controller itself ("virtual_name"), which exists while the service is running. Its events are
+//  * The virtual controller itself ("virtual_name"), which exists while the capture is running. Its events are
 //    already what the shortcut engine evaluates.
 //  * The physical controllers listed (and enabled) in controllers.json, translated with their own "mapping" exactly
-//    as the script does. While the service runs they are grabbed by it and stay silent, so there is no double
+//    as the daemon does. While the capture runs they are grabbed by it and stay silent, so there is no double
 //    counting; while it is stopped they are the only source.
 class ControllerMonitor : public QObject {
     Q_OBJECT
@@ -45,7 +45,7 @@ public:
     void stop();
     bool isActive() const { return !m_sources.isEmpty(); }
     // After a start() that returned 0: how many device nodes exist but could not be read (permissions), and
-    // whether the virtual controller was in the system's device list at all (i.e. the service is running).
+    // whether the virtual controller was in the system's device list at all (i.e. the capture is running).
     int deniedCount() const { return m_denied; }
     bool virtualPresent() const { return m_virtualPresent; }
     // After a start() that returned 0: a one-line description of what was looked for and what the system has.

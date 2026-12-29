@@ -65,7 +65,7 @@ QString ConfigStore::virtualName() const
     return m_root.value("virtual_name").toString("Winter's Unified Controller");
 }
 
-// The script accepts "0x1209" (string, any base) or a plain number.
+// The daemon accepts "0x1209" (string, any base) or a plain number.
 static int idFrom(const QJsonValue &v, int fallback)
 {
     if (v.isDouble()) return v.toInt(fallback);
@@ -135,7 +135,7 @@ QJsonObject ConfigStore::serializeShortcut(const ShortcutInfo &s)
     QJsonObject o = s.extra;
     o["combo"] = s.combo;
     o["keys"] = s.keys;
-    if (!s.enabled) o["enabled"] = false;     // the script defaults to enabled / no hold
+    if (!s.enabled) o["enabled"] = false;     // the daemon defaults to enabled / no hold
     if (s.hold) o["hold"] = true;
     return o;
 }

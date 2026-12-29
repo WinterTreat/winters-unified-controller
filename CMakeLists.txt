@@ -10,6 +10,11 @@ endif()
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Svg Gui DBus LinguistTools)
 find_package(Qt6 6.4 QUIET OPTIONAL_COMPONENTS GuiPrivate)
 find_package(SDL3 REQUIRED CONFIG)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBEVDEV REQUIRED IMPORTED_TARGET libevdev)   # includes libevdev-uinput
+find_package(Qt6 6.4 REQUIRED COMPONENTS Network)
+# The executable also runs as root: it must never look for libraries in a folder of the build.
+set(CMAKE_SKIP_RPATH ON)
 qt_standard_project_setup()
 set(CMAKE_AUTORCC ON)
 
@@ -36,7 +41,19 @@ qt_add_executable(winters-unified-controller-gui
   src/widgets/ThemedComboBox.cpp src/widgets/ThemedComboBox.h
   src/theme/Ui.cpp           src/theme/Ui.h
   src/input/InputProbe.cpp   src/input/InputProbe.h
-  src/core/ServiceController.cpp src/core/ServiceController.h
+  src/core/CaptureController.cpp src/core/CaptureController.h
+  src/app/Tray.cpp           src/app/Tray.h
+  src/app/SingleInstance.cpp src/app/SingleInstance.h
+  # The --daemon and --install modes of the same executable (they run as root)
+  src/daemon/Entry.cpp       src/daemon/Entry.h
+  src/daemon/Install.cpp     src/daemon/Install.h
+  src/daemon/LinuxBackend.cpp src/daemon/LinuxBackend.h
+  src/daemon/Daemon.cpp      src/daemon/Daemon.h
+  src/daemon/Mapping.cpp     src/daemon/Mapping.h
+  src/daemon/Settings.cpp    src/daemon/Settings.h
+  src/daemon/ControllerFilter.cpp src/daemon/ControllerFilter.h
+  src/daemon/Log.cpp         src/daemon/Log.h
+  src/daemon/Io.h            src/daemon/Paths.h
   src/dialogs/LogWindow.cpp    src/dialogs/LogWindow.h
   src/input/SdlProbe.cpp     src/input/SdlProbe.h
   src/input/AutoMap.cpp      src/input/AutoMap.h
@@ -45,7 +62,7 @@ qt_add_executable(winters-unified-controller-gui
 )
 # Includes are written from src/ (e.g. "widgets/Icons.h"), so each one says which part of the app it comes from.
 target_include_directories(winters-unified-controller-gui PRIVATE src)
-target_link_libraries(winters-unified-controller-gui PRIVATE Qt6::Widgets Qt6::Svg Qt6::DBus SDL3::SDL3)
+target_link_libraries(winters-unified-controller-gui PRIVATE Qt6::Widgets Qt6::Svg Qt6::DBus Qt6::Network SDL3::SDL3 PkgConfig::LIBEVDEV)
 # The version shown in Settings > About and by --version: the one of project() above.
 target_compile_definitions(winters-unified-controller-gui PRIVATE WINTERS_VERSION="${PROJECT_VERSION}")
 
@@ -77,7 +94,6 @@ qt_add_translations(winters-unified-controller-gui
 # inside qt6-base).
 # If anything is missing the app still builds; outside KDE Plasma (which is also handled
 # through D-Bus) it just cannot suppress those shortcuts on Wayland.
-find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
   pkg_check_modules(WAYLAND_CLIENT QUIET IMPORTED_TARGET wayland-client)
   pkg_check_modules(WAYLAND_PROTOCOLS QUIET wayland-protocols)

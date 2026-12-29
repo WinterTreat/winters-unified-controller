@@ -42,9 +42,9 @@ public:
     QString virtualName() const;
     int virtualVendor() const;                    // "virtual_vendor" (0x1209 by default), -1 if unreadable
     int virtualProduct() const;                   // "virtual_product" (0x0001 by default), -1 if unreadable
-    double analogThreshold() const;               // "analog_threshold" (0.5 by default, as in the script)
+    double analogThreshold() const;               // "analog_threshold" (0.5 by default, as in the daemon)
     bool setVirtualName(const QString &name);     // guarda en el JSON; false si es de solo lectura
-    QStringList pauseApps() const;                // "pause_apps": the service pauses while one of them runs
+    QStringList pauseApps() const;                // "pause_apps": the capture pauses while one of them runs
     bool setPauseApps(const QStringList &apps);
 
     int shortcutCount() const { return m_shortcuts.size(); }

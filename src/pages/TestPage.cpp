@@ -1,5 +1,5 @@
 #include "pages/TestPage.h"
-#include "core/ServiceController.h"
+#include "core/CaptureController.h"
 #include "input/AutoMap.h"
 #include "input/ControllerMonitor.h"
 #include "input/InputProbe.h"
@@ -19,8 +19,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-TestPage::TestPage(ConfigStore *store, ServiceController *service, Theme *theme, QWidget *parent)
-    : QWidget(parent), m_store(store), m_service(service), m_monitor(new ControllerMonitor(store, this))
+TestPage::TestPage(ConfigStore *store, CaptureController *capture, Theme *theme, QWidget *parent)
+    : QWidget(parent), m_store(store), m_capture(capture), m_monitor(new ControllerMonitor(store, this))
 {
     auto *v = new QVBoxLayout(this);
     v->setContentsMargins(Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin(), Ui::pageMargin());
@@ -73,7 +73,7 @@ TestPage::TestPage(ConfigStore *store, ServiceController *service, Theme *theme,
     m_view = new GamepadView(m_monitor, theme);
     v->addWidget(m_view, 1);
 
-    m_timer = new QTimer(this);   // hotplug, and the service starting and stopping
+    m_timer = new QTimer(this);   // hotplug, and the capture starting and stopping
     m_timer->setInterval(1000);
     connect(m_timer, &QTimer::timeout, this, &TestPage::tick);
 }
@@ -122,7 +122,7 @@ void TestPage::refreshList(bool force)
     const QStringList nodes = QDir("/dev/input").entryList({"event*"}, QDir::System);
     if (force || nodes != m_nodes) SdlProbe::rescan();
     m_nodes = nodes;
-    // /proc lists every device, also the physical ones the running service has hidden (SDL cannot see those).
+    // /proc lists every device, also the physical ones the running capture has hidden (SDL cannot see those).
     QStringList present;
     for (const auto &e : InputProbe::entries()) present << InputProbe::normalize(e.name);
     const QString virt = m_store->virtualName();
@@ -133,9 +133,9 @@ void TestPage::refreshList(bool force)
         const QString n = m_store->device(i).name;
         if (present.contains(InputProbe::normalize(n)) && !names.contains(n, Qt::CaseInsensitive)) names << n;
     }
-    // While the service runs, the controllers it takes are not there to be tested: the virtual one stands for them.
+    // While the capture runs, the controllers it takes are not there to be tested: the virtual one stands for them.
     // Paused, it lets go of them; disabled ones it never takes.
-    if (m_service->state() != ServiceController::Stopped && m_service->pausedBy().isEmpty()) {
+    if (m_capture->state() != CaptureController::Stopped && m_capture->pausedBy().isEmpty()) {
         for (int i = 0; i < m_store->count(); ++i) {
             const DeviceInfo d = m_store->device(i);
             if (!d.enabled) continue;
@@ -169,7 +169,7 @@ void TestPage::listen()
         // controller shows.
         const AutoMap::Result found = AutoMap::forDevice(name, AutoMap::Face::Printed);
         if (found.status == AutoMap::Status::NotConnected || found.status == AutoMap::Status::NoPermission) {
-            // Not readable yet (the service may have just stopped): look again on the next tick.
+            // Not readable yet (the capture may have just stopped): look again on the next tick.
             m_monitor->stop();
             SdlProbe::rescan();
             update();

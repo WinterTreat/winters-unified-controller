@@ -6,7 +6,7 @@
 
 class ControllerMonitor;
 class GamepadView;
-class ServiceController;
+class CaptureController;
 class SvgButton;
 class Theme;
 class QComboBox;
@@ -19,7 +19,7 @@ class QTimer;
 class TestPage : public QWidget {
     Q_OBJECT
 public:
-    TestPage(ConfigStore *store, ServiceController *service, Theme *theme, QWidget *parent = nullptr);
+    TestPage(ConfigStore *store, CaptureController *capture, Theme *theme, QWidget *parent = nullptr);
 
     QHBoxLayout *headerButtons() const { return m_headerButtons; }
     QString selected() const;              // physical controller name; empty = the virtual one
@@ -38,7 +38,7 @@ private:
     void listen();
 
     ConfigStore *m_store;
-    ServiceController *m_service;
+    CaptureController *m_capture;
     ControllerMonitor *m_monitor;
     QComboBox *m_combo;
     QFrame *m_panel;

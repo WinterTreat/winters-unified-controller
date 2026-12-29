@@ -9,7 +9,8 @@
 #include "input/InputProbe.h"
 #include "dialogs/LogWindow.h"
 #include "pages/OptionsPage.h"
-#include "core/ServiceController.h"
+#include "core/CaptureController.h"
+#include "app/Tray.h"
 #include "pages/ShortcutsPage.h"
 #include "pages/TestPage.h"
 #include "theme/Theme.h"
@@ -58,7 +59,7 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QStri
     m_stack = new QStackedWidget;
     rl->addWidget(m_stack);
 
-    m_service = new ServiceController(this);
+    m_capture = new CaptureController(this);
     m_logs = new LogWindow(theme);   // ventana independiente (ver LogWindow.cpp)
     buildPages();
 
@@ -68,16 +69,26 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QStri
     });
     connect(m_theme, &Theme::changed, this, &MainWindow::applyTheme);
 
-    // Servicio: los logs (journalctl) alimentan la ventana de logs y deciden qué mandos se pintan con el color de acento.
-    connect(m_service, &ServiceController::logLine, m_logs, &LogWindow::appendLine);
-    connect(m_service, &ServiceController::connectedChanged, this, &MainWindow::refreshConnected);
-    connect(m_service, &ServiceController::stateChanged, this, [this] { updateButtons(); });
-    connect(m_service, &ServiceController::pausedChanged, this, [this] { updateButtons(); });
-    connect(m_service, &ServiceController::commandFailed, this, [this](const QString &output) {
-        QMessageBox::warning(this, tr("Service error"),
-                             tr("The winters-unified-controller service could not be changed.\n\n%1")
+    // Captura: los logs del daemon alimentan la ventana de logs y deciden qué mandos se pintan con el color de acento.
+    connect(m_capture, &CaptureController::logLine, m_logs, &LogWindow::appendLine);
+    connect(m_capture, &CaptureController::connectedChanged, this, &MainWindow::refreshConnected);
+    connect(m_capture, &CaptureController::stateChanged, this, [this] { updateButtons(); });
+    connect(m_capture, &CaptureController::pausedChanged, this, [this] { updateButtons(); });
+    connect(m_capture, &CaptureController::commandFailed, this, [this](const QString &output) {
+        open();
+        QMessageBox::warning(this, tr("Capture error"),
+                             tr("The capture stopped with an error.\n\n%1")
                                  .arg(output.isEmpty() ? tr("(no output)") : output));
     });
+
+    if (Tray::supported()) {
+        m_tray = new Tray(this);
+        connect(m_tray, &Tray::openRequested, this, &MainWindow::open);
+        connect(m_tray, &Tray::toggleRequested, this, &MainWindow::toggleCapture);
+        connect(m_tray, &Tray::quitRequested, this, &MainWindow::quit);
+    }
+    // Logging out closes the windows: that must not be turned into "go to the tray".
+    connect(qApp, &QGuiApplication::commitDataRequest, this, [this] { m_sessionEnding = true; });
 
     applyTheme();
     rebuildCards();
@@ -100,7 +111,7 @@ void MainWindow::buildPages()
     m_shortcuts = new ShortcutsPage(m_store, m_theme);
     m_stack->addWidget(m_shortcuts);                         // 3
 
-    m_test = new TestPage(m_store, m_service, m_theme);
+    m_test = new TestPage(m_store, m_capture, m_theme);
     m_stack->addWidget(m_test);                              // 4
 
     // Settings: start/stop, logs. Shortcuts and input test: start/stop, logs, settings.
@@ -156,7 +167,10 @@ void MainWindow::scheduleRebuild()
 
 void MainWindow::changeEvent(QEvent *ev)
 {
-    if (ev->type() == QEvent::LanguageChange) scheduleRebuild();
+    if (ev->type() == QEvent::LanguageChange) {
+        scheduleRebuild();
+        if (m_tray) m_tray->retranslate();
+    }
     QWidget::changeEvent(ev);
 }
 
@@ -279,7 +293,7 @@ void MainWindow::addHeaderButtons(QBoxLayout *into, int which)
     };
 
     if (which & BtnCapture) {
-        SvgButton *b = make("start-capture.svg", tr("Start service"), m_captureBtns);
+        SvgButton *b = make("start-capture.svg", tr("Start capture"), m_captureBtns);
         connect(b, &QAbstractButton::clicked, this, &MainWindow::toggleCapture);
     }
     if (which & BtnTest) {
@@ -465,51 +479,33 @@ void MainWindow::clearCardDrag()
 
 void MainWindow::refreshConnected()
 {
-    // Color de acento solo cuando winters-unified-controller.py anunció (en sus logs) que tomó ese mando.
-    const QSet<QString> captured = m_service->connectedNames();
+    // Color de acento solo cuando el daemon anunció (en sus logs) que tomó ese mando.
+    const QSet<QString> captured = m_capture->connectedNames();
     for (int i = 0; i < m_cards.size(); ++i)
         m_cards[i]->setConnected(captured.contains(InputProbe::normalize(m_store->device(i).name)));
 }
 
 void MainWindow::toggleCapture()
 {
-    switch (m_service->state()) {
-    case ServiceController::Stopped: startCapture(); break;
-    case ServiceController::Running: m_service->stop(); break;
-    default: break;   // arrancando / deteniendo: el botón está desactivado
+    switch (m_capture->state()) {
+    case CaptureController::Stopped: startCapture(); break;
+    case CaptureController::Starting:   // from the tray: cancels a pending start
+    case CaptureController::Running: m_capture->stop(); break;
+    case CaptureController::Stopping: break;
     }
-}
-
-// Comprueba lo que el servicio necesita: la unidad de systemd instalada y el JSON existente.
-bool MainWindow::checkServiceFiles()
-{
-    if (!ServiceController::unitInstalled()) {
-        QMessageBox::warning(this, tr("Service not installed"),
-                             tr("%1 is not installed. Run install.sh again to install it.")
-                                 .arg(QString::fromLatin1(ServiceController::kServiceName)));
-        return false;
-    }
-    if (!QFile::exists(m_store->path())) {
-        QMessageBox::warning(this, tr("controllers.json not found"),
-                             tr("%1 does not exist yet. Add a controller first so the file is created.")
-                                 .arg(m_store->path()));
-        return false;
-    }
-    return true;
 }
 
 void MainWindow::startCapture()
 {
-    if (!checkServiceFiles()) return;
-    if (ServiceController::externalInstanceRunning()) {
-        QMessageBox::warning(this, tr("Capture already running"),
-                             tr("A winters-unified-controller.py is already running outside the service. "
-                                "Close it before starting the service from here."));
-        return;
-    }
-    // Starts winters-unified-controller.service. The first time, ServiceController asks for the password once and sets
-    // things up so it is never asked again (see ServiceController.h).
-    m_service->start();
+    auto warn = [this](const QString &title, const QString &text) {
+        open();
+        QMessageBox::warning(this, title, text);
+    };
+    if (m_store->readOnly()) return;
+    if (!QFile::exists(m_store->path()))
+        return warn(tr("controllers.json not found"),
+                    tr("%1 does not exist yet. Add a controller first so the file is created.").arg(m_store->path()));
+    m_capture->start(m_store->path());
 }
 
 void MainWindow::updateButtons()
@@ -520,29 +516,33 @@ void MainWindow::updateButtons()
     for (const auto &list : {m_settingsBtns, m_shortcutsBtns, m_logsBtns, m_testBtns})
         for (SvgButton *b : list) b->setNeutral(fg);
 
-    // Servicio: gris con play si está parado, rojo con stop si está en marcha
-    const auto st = m_service->state();
+    // Captura: gris con play si está parada, rojo con stop si está en marcha
+    const auto st = m_capture->state();
     for (SvgButton *b : m_captureBtns) {
-        if (st == ServiceController::Stopped) {
+        if (st == CaptureController::Stopped) {
             b->setIconResource("start-capture.svg");
             b->setNeutral(fg);
-            b->setToolTip(tr("Start service"));
+            b->setToolTip(tr("Start capture"));
             b->setEnabled(!m_store->readOnly());
         } else {
             const QColor red("#e04646");
             b->setIconResource("stop-capture.svg");
             b->setColors(Qt::white, red, red.lighter(112), red.darker(115));
-            b->setEnabled(st == ServiceController::Running);
-            b->setToolTip(st == ServiceController::Running ? tr("Stop service")
-                          : st == ServiceController::Starting ? tr("Starting…") : tr("Stopping…"));
+            b->setEnabled(st != CaptureController::Stopping);
+            b->setToolTip(st == CaptureController::Running ? tr("Stop capture")
+                          : st == CaptureController::Starting ? tr("Starting…") : tr("Stopping…"));
         }
     }
 
+    if (m_tray)
+        m_tray->setCapturing(st == CaptureController::Running || st == CaptureController::Starting,
+                             st == CaptureController::Stopping, !m_store->readOnly());
+
     // Aviso de pausa
-    const QString apps = m_service->pausedBy();
+    const QString apps = m_capture->pausedBy();
     m_paused->setText(tr("Paused while %1 is open.").arg(apps));
     m_paused->setToolTip(m_paused->text());
-    m_paused->setVisible(st != ServiceController::Stopped && !apps.isEmpty());
+    m_paused->setVisible(st != CaptureController::Stopped && !apps.isEmpty());
 
     // + flotante: color de acento
     const QColor acc = Theme::accent();
@@ -591,9 +591,31 @@ void MainWindow::showEvent(QShowEvent *ev)
     updateMinimumSize();   // ya con estilos y fuentes aplicados, los tamaños de la cabecera son los reales
 }
 
+void MainWindow::open()
+{
+    setWindowState(windowState() & ~Qt::WindowMinimized);
+    show();
+    raise();
+    activateWindow();
+}
+
+void MainWindow::quit()
+{
+    if (m_quitting) return;
+    m_quitting = true;
+    m_capture->shutdown();
+    m_logs->close();
+    qApp->quit();
+}
+
 void MainWindow::closeEvent(QCloseEvent *ev)
 {
-    // El servicio es independiente de la app: cerrarla NO lo detiene.
-    m_logs->close();         // la ventana de logs es independiente: sin esto la app no terminaría
+    m_logs->close();   // the log window is independent
+    if (!m_quitting && !m_sessionEnding && m_tray && m_tray->usable()) {
+        hide();        // the capture goes on; the hidden pages let go of what they were reading
+        ev->ignore();
+        return;
+    }
     QWidget::closeEvent(ev);
+    quit();
 }

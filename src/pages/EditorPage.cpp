@@ -339,7 +339,7 @@ void EditorPage::holdController()
 {
     const QString name = m_name->currentText().trimmed();
     if (!isVisible() || name.isEmpty()) return releaseController();
-    QSaveFile f(editingFile(m_store));   // atomic: the service never sees it half written
+    QSaveFile f(editingFile(m_store));   // atomic: the capture never sees it half written
     if (!f.open(QIODevice::WriteOnly)) return;
     f.write(name.toUtf8());
     f.commit();
@@ -626,7 +626,7 @@ void EditorPage::autoMap(AutoMap::Face face, int attempt)
     if (name.isEmpty()) return report(tr("Choose the controller first"));
 
     holdController();
-    // Listed by the kernel even while the service hides it. If it is not there, it is unplugged: say so at once.
+    // Listed by the kernel even while the capture hides it. If it is not there, it is unplugged: say so at once.
     // An empty list means it could not be read, which says nothing about the controller.
     const QList<InputProbe::Entry> entries = InputProbe::entries();
     const bool plugged = entries.isEmpty() || std::any_of(entries.cbegin(), entries.cend(), [&](const InputProbe::Entry &e) {
@@ -635,7 +635,7 @@ void EditorPage::autoMap(AutoMap::Face face, int attempt)
     if (!plugged) return report(tr("Controller not found. Is it connected?"), true);
 
     const AutoMap::Result found = AutoMap::forDevice(name, face);
-    // A running service takes a moment to let go of the controller: try again for up to 3 seconds.
+    // A running capture takes a moment to let go of the controller: try again for up to 3 seconds.
     if (attempt < 15 && (found.status == AutoMap::Status::NotConnected || found.status == AutoMap::Status::NoPermission)) {
         QTimer::singleShot(200, this, [this, face, attempt, request] {
             if (request != m_mapRequest || !isVisible()) return;
@@ -646,7 +646,7 @@ void EditorPage::autoMap(AutoMap::Face face, int attempt)
     }
     switch (found.status) {
     case AutoMap::Status::NotConnected: return report(tr("Controller not found. Is it connected?"), true);
-    case AutoMap::Status::NoPermission: return report(tr("Stop the service first: it has taken this controller"));
+    case AutoMap::Status::NoPermission: return report(tr("Stop the capture first: it has taken this controller"));
     case AutoMap::Status::NotRecognized:
         return report(tr("SDL does not know the layout of this controller. Map it by pressing each control."));
     case AutoMap::Status::Failed: return report(tr("Automatic mapping failed: %1").arg(found.error));

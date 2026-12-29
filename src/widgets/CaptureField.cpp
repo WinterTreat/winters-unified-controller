@@ -15,7 +15,7 @@
 
 namespace {
 
-// Linux evdev scancodes -> the names the script resolves (KEY_<NAME>, plus its friendly aliases).
+// Linux evdev scancodes -> the names the daemon resolves (KEY_<NAME>, plus its friendly aliases).
 // Using the scancode (and not Qt's key) makes the result independent of the keyboard layout and of Shift:
 // the virtual keyboard presses physical keys too.
 const QHash<int, QString> &scanNames()
@@ -213,13 +213,13 @@ void CaptureField::startListening(bool chained)
         if (opened == 0) {
             // Nothing to listen to: tell the user for a moment instead of waiting for nothing.
             if (m_mode == Physical && m_monitor && m_monitor->deniedCount() > 0)
-                m_notice = tr("Stop the service first: it has taken this controller");
+                m_notice = tr("Stop the capture first: it has taken this controller");
             else if (m_monitor && m_monitor->deniedCount() > 0)
                 m_notice = tr("No permission to read the controller");
             else if (m_mode == Physical)
                 m_notice = tr("Controller not found. Is it connected?");
             else if (m_monitor && !m_monitor->virtualPresent())
-                m_notice = tr("Service not running");
+                m_notice = tr("Capture not running");
             else
                 m_notice = tr("No controller input available");
             refresh();

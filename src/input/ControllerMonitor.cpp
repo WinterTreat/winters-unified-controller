@@ -19,7 +19,7 @@
 
 namespace {
 
-// ---- The virtual controller's profile (same as winters-unified-controller.py) -------------------------------
+// ---- The virtual controller's profile (same as the capture daemon) -------------------------------
 
 struct Range { int min, max; };
 
@@ -32,7 +32,7 @@ const QHash<int, Range> &virtualRanges()
     return v;
 }
 
-// CONTROL_ALIASES of the script: a control is a button, or one side of an axis.
+// CONTROL_ALIASES of the daemon: a control is a button, or one side of an axis.
 struct Control { const char *name; bool isKey; int code; int dir; };
 
 const QVector<Control> &controls()
@@ -204,7 +204,7 @@ int ControllerMonitor::start()
 
     for (int i = 0; i < m_store->count(); ++i) {
         const DeviceInfo d = m_store->device(i);
-        if (!d.enabled) continue;   // the script ignores disabled controllers
+        if (!d.enabled) continue;   // the daemon ignores disabled controllers
         const QString key = InputProbe::normalize(d.name);
         if (key == virt) continue;
         const DeviceInfoRef r = refFromRows(d.rows);
@@ -328,7 +328,7 @@ int ControllerMonitor::scan(const QHash<QString, DeviceInfoRef> &wanted, bool ve
 void ControllerMonitor::openSource(const QString &devPath, const DeviceInfoRef &ref)
 {
     const int fd = ::open(devPath.toLocal8Bit().constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-    if (fd < 0) {   // no permission (hidden by the service) or gone: nothing to read here
+    if (fd < 0) {   // no permission (hidden by the capture) or gone: nothing to read here
         if (errno == EACCES || errno == EPERM) ++m_denied;
         return;
     }
@@ -477,7 +477,7 @@ void ControllerMonitor::onReadable(Source *s)
                 else if (s->rawAbs.contains(e.code)) s->rawAbsValue[e.code] = e.value;
                 continue;
             }
-            if (s->ref.isVirtual) {   // already virtual codes, except for X / Y (see OUTPUT_CODES in the script)
+            if (s->ref.isVirtual) {   // already virtual codes, except for X / Y (see OUTPUT_CODES in the daemon)
                 if (e.type == EV_KEY) {
                     const int code = e.code == BTN_NORTH ? BTN_WEST : e.code == BTN_WEST ? BTN_NORTH : e.code;
                     if (e.value) s->vkeys.insert(code); else s->vkeys.remove(code);
@@ -487,7 +487,7 @@ void ControllerMonitor::onReadable(Source *s)
                 continue;
             }
 
-            // Physical device: same translation as Mapper.translate() in the script
+            // Physical device: same translation as Mapper.translate() in the daemon
             const Code in(e.type, e.code);
             const auto dst = s->ref.table.constFind(in);
             if (dst == s->ref.table.cend()) continue;

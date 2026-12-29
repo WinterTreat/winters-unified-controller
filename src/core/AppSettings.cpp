@@ -6,7 +6,6 @@
 #include <QJsonDocument>
 #include <QJsonParseError>
 #include <QSaveFile>
-#include <QSettings>
 #include <QStandardPaths>
 #include <QStringList>
 
@@ -58,7 +57,6 @@ AppSettings::AppSettings(const QString &path, QObject *parent) : QObject(parent)
             qWarning("Could not read %s: %s", qPrintable(m_path), qPrintable(f.errorString()));
         }
     } else {
-        seedFromLegacy();   // first run: keep the theme the user had before settings.json existed
         m_dirty = true;
     }
     flush();
@@ -66,22 +64,6 @@ AppSettings::AppSettings(const QString &path, QObject *parent) : QObject(parent)
 }
 
 AppSettings::~AppSettings() { flush(); }
-
-// Older versions kept the theme in QSettings (~/.config). Copy it once into the new file.
-void AppSettings::seedFromLegacy()
-{
-    for (const char *org : {"winters-unified-controller", "unified-controller"}) {
-        QSettings old(QString::fromLatin1(org),
-                      QString::fromLatin1(org) == "unified-controller" ? "unified-controller-gui"
-                                                                       : "winters-unified-controller-gui");
-        if (!old.contains("background/color") && !old.contains("background/opacity")) continue;
-        if (old.contains("background/color"))
-            setPath(m_root, {"background", "color"}, 0, old.value("background/color").toString());
-        if (old.contains("background/opacity"))
-            setPath(m_root, {"background", "opacity"}, 0, old.value("background/opacity").toInt());
-        return;
-    }
-}
 
 QJsonValue AppSettings::value(const QString &key, const QJsonValue &def) const
 {

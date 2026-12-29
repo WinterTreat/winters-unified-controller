@@ -181,7 +181,7 @@ QHash<QString, AutoMap::Binding> translate(SDL_Gamepad *pad, const Layout &layou
         default: continue;   // paddles, touchpad...: the virtual controller has no such control
         }
         if (fromButton) put(dst, code(EV_KEY, layout.buttons, b.input.button), false);
-        // The service reads an axis as a button from the middle of its range on, so only a whole one works.
+        // The capture reads an axis as a button from the middle of its range on, so only a whole one works.
         else if (fullAxis && !backwards) put(dst, code(EV_ABS, layout.axes, b.input.axis.axis), false);
     }
     SDL_free(bindings);

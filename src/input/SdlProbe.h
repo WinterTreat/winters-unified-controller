@@ -7,7 +7,7 @@
 // SDL decides what is a controller (so keyboards, mice, touchpads, motion sensors, etc. are left
 // out without name heuristics) and also notices hotplug. The name it reports is NOT used as is:
 // SDL may replace it with its own friendly name ("Xbox 360 Controller"), while
-// winters-unified-controller.py matches the exact kernel/evdev name. So for each device SDL finds, the
+// the capture daemon matches the exact kernel/evdev name. So for each device SDL finds, the
 // real name is read from /sys/class/input/eventN/device/name, which is the same string evdev gives.
 namespace SdlProbe {
 

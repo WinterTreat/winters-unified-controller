@@ -3,7 +3,7 @@
 #include <QList>
 #include <QStringList>
 
-// Controles del mando virtual (perfil fijo tipo Xbox 360 de winters-unified-controller.py)
+// Controles del mando virtual (perfil fijo tipo Xbox 360 de the capture daemon)
 struct CodeLabel { const char *code; const char *label; };
 
 inline const QList<CodeLabel> &profileTargets()

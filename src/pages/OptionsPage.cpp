@@ -389,7 +389,7 @@ void OptionsPage::showEvent(QShowEvent *ev)
     for (QLabel *l : std::as_const(m_rowLabels)) l->setMinimumWidth(w);
 }
 
-// Applied when the field is left or Enter is pressed, never while typing: the running service creates the virtual
+// Applied when the field is left or Enter is pressed, never while typing: the running capture creates the virtual
 // controller again for every new name.
 // Leaving the page or closing the window does not always end the editing of the field.
 void OptionsPage::hideEvent(QHideEvent *ev)

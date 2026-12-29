@@ -23,46 +23,57 @@ Got more than one controller? This app turns them into a single virtual one on L
 - **No duplicates:** your real controller is hidden while in use.
 - **Test screen** to check that everything responds.
 - **Auto-pause** while the apps you choose are running.
+- **Lives in the tray** on KDE Plasma: close the window and the capture goes on.
 - **Make it yours:** light or dark, accent color and background.
 
 ## Requirements
 
-- Linux with **systemd**
-- **Arch Linux or a derivative** (CachyOS, EndeavourOS, Manjaro...) if you want the automatic installer. On another distro? See [Other distributions](#other-distributions).
-- The `uinput` kernel module (the service loads it for you)
-
-Dependencies (don't worry, `install.sh` grabs them for you with `pacman`):
+- Linux with **polkit** and a polkit agent (Plasma has one)
+- The `uinput` kernel module (loaded for you when the capture starts)
+- To build: CMake, a C++17 compiler, Qt ≥ 6.4 (base, svg, tools), SDL3 and libevdev
 
 ```
 base-devel cmake pkgconf qt6-base qt6-svg qt6-tools qt6-translations qt6-wayland
-sdl3 kwindowsystem python python-evdev polkit wayland wayland-protocols
+sdl3 libevdev kwindowsystem polkit wayland wayland-protocols
 ```
 
-## Installation
+## Build and run
 
-Run this as your **normal user** (not root). It'll ask for `sudo` when it needs it.
+The build produces a single executable. It works on its own, with no installation:
 
 ```bash
 git clone https://github.com/WinterTreat/winters-unified-controller.git
 cd winters-unified-controller
-./install.sh
+cmake -S . -B build && cmake --build build -j
+./build/winters-unified-controller-gui
 ```
 
-The installer installs missing dependencies, builds the GUI, copies the files and sets up and enables the systemd service.
+On Arch and derivatives, `./install.sh` (as your **normal user**) also installs the dependencies and adds the menu entry.
 
-When it's done, open **Winter's Unified Controller** from your app menu (or run `winters-unified-controller-gui`).
+## How it works
+
+- **The app holds the capture.** Press play to start it. It does not start with the system.
+- **Tray (KDE Plasma only for now).** Closing the window keeps the app in the tray, with Open, Play / Pause and Close.
+  Close stops the capture and restores your controllers. On other desktops, closing the window does the same.
+- **One instance.** Opening the app again shows the window you already have.
+- **Root only where needed.** The capture runs as root (`--daemon`, through `pkexec`); the window never does. The
+  first start asks for your password, copies the program to `/usr/local/lib/winters-unified-controller/` and lets
+  your user start that copy without a password. It asks again after you update the program.
+- **If the app crashes**, the capture notices, restores the controllers and exits.
+
+Note that the password-free rule lets any program running as your user start the capture with a configuration of its
+choice. The daemon only takes game controllers and reads that file with your user's permissions.
 
 <details>
 <summary>What gets installed and where</summary>
 
 | Path | What |
 | --- | --- |
-| `/usr/local/bin/winters-unified-controller-gui` | The GUI |
-| `/usr/local/lib/winters-unified-controller/winters-unified-controller.py` | The script that runs as root (only root can modify it) |
-| `/usr/local/lib/winters-unified-controller/passwordless.sh` | Helper that sets up password-free start/stop on first use |
-| `/etc/systemd/system/winters-unified-controller.service` | The systemd service |
-| `/usr/local/share/applications/` and `/usr/local/share/icons/` | Menu entry and icon |
-| `~/.config/winters-unified-controller/` | Your `controllers.json` and `settings.json` (never overwritten) |
+| `/usr/local/lib/winters-unified-controller/` | The copy that runs as root (only root can modify it) |
+| `/etc/polkit-1/rules.d/49-winters-unified-controller.rules` | Password-free start of that copy, for your user |
+| `/usr/local/bin/winters-unified-controller-gui` | The app (`install.sh` only) |
+| `/usr/local/share/applications/` and `/usr/local/share/icons/` | Menu entry and icon (`install.sh` only) |
+| `~/.config/winters-unified-controller/` | Your `controllers.json` and `settings.json` |
 
 </details>
 
@@ -72,12 +83,8 @@ When it's done, open **Winter's Unified Controller** from your app menu (or run 
 ./uninstall.sh        # add -y to skip the confirmation
 ```
 
-This removes the service, the app and the polkit rule. Your settings in `~/.config/winters-unified-controller` **stay put**. Want them gone too?
+Your settings in `~/.config/winters-unified-controller` **stay put**. Want them gone too?
 
 ```bash
 rm -rf ~/.config/winters-unified-controller
 ```
-
-## Other distributions
-
-The installer can only fetch packages with `pacman`. On other distros, install the equivalent packages yourself (Qt6 base/svg/tools/wayland, SDL3, CMake, Python 3 with `evdev`, polkit), then run `./install.sh`. It builds with CMake and needs Qt ≥ 6.4.

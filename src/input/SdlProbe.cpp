@@ -42,7 +42,7 @@ bool ensureInit()
     return true;
 }
 
-// Exact name of an evdev node, as python-evdev reports it (InputDevice.name).
+// Exact name of an evdev node.
 QString evdevName(const QString &devPath)
 {
     const QString base = QFileInfo(devPath).fileName();   // eventN
