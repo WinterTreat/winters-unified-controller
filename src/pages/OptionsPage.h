@@ -3,6 +3,7 @@
 #include <QStringList>
 #include <QWidget>
 
+class AppSettings;
 class ConfigStore;
 class I18n;
 class SvgButton;
@@ -19,13 +20,14 @@ class QTimer;
 class OptionsPage : public QWidget {
     Q_OBJECT
 public:
-    OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *parent = nullptr);
+    OptionsPage(ConfigStore *store, AppSettings *settings, Theme *theme, I18n *i18n, QWidget *parent = nullptr);
 
     // Right side of the header: MainWindow puts the restart / start-stop / logs buttons here.
     QHBoxLayout *headerButtons() const { return m_headerButtons; }
 
 signals:
     void backRequested();
+    void trayIconChanged();
 
 protected:
     void showEvent(QShowEvent *ev) override;

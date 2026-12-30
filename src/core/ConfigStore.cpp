@@ -238,6 +238,11 @@ void ConfigStore::remove(int i)
     emit changed();
 }
 
+bool ConfigStore::createIfMissing()
+{
+    return QFile::exists(m_path) || save();
+}
+
 bool ConfigStore::save()
 {
     if (m_readOnly) return false;

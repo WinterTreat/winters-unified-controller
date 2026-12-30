@@ -39,6 +39,7 @@ public:
     bool load(const QString &path, QString *error = nullptr);
     QString path() const { return m_path; }
     bool readOnly() const { return m_readOnly; }
+    bool createIfMissing();                       // writes the base template if there is no file yet
     QString virtualName() const;
     int virtualVendor() const;                    // "virtual_vendor" (0x1209 by default), -1 if unreadable
     int virtualProduct() const;                   // "virtual_product" (0x0001 by default), -1 if unreadable

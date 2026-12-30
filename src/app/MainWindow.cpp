@@ -1,4 +1,5 @@
 #include "app/MainWindow.h"
+#include "core/AppSettings.h"
 #include "widgets/ScrollBar.h"
 #include "core/ConfigStore.h"
 #include "widgets/DeviceCard.h"
@@ -41,8 +42,9 @@ static int gap() { return Ui::px(16); }
 static int fabSize() { return Ui::px(56); }        // botón + (agregar control)
 static int btnSize() { return Ui::px(38); }        // botones de la cabecera
 
-MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QString &loadError, QWidget *parent)
-    : QWidget(parent), m_store(store), m_theme(theme), m_i18n(i18n), m_loadError(loadError)
+MainWindow::MainWindow(ConfigStore *store, AppSettings *settings, Theme *theme, I18n *i18n, const QString &loadError,
+                       QWidget *parent)
+    : QWidget(parent), m_store(store), m_settings(settings), m_theme(theme), m_i18n(i18n), m_loadError(loadError)
 {
     setWindowTitle("Winter's Unified Controller");
     setAttribute(Qt::WA_TranslucentBackground);
@@ -72,7 +74,11 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QStri
     // Captura: los logs del daemon alimentan la ventana de logs y deciden qué mandos se pintan con el color de acento.
     connect(m_capture, &CaptureController::logLine, m_logs, &LogWindow::appendLine);
     connect(m_capture, &CaptureController::connectedChanged, this, &MainWindow::refreshConnected);
-    connect(m_capture, &CaptureController::stateChanged, this, [this] { updateButtons(); });
+    connect(m_capture, &CaptureController::stateChanged, this, [this](CaptureController::State st) {
+        if (st == CaptureController::Running) rememberCapture(true);
+        updateButtons();
+    });
+    connect(m_capture, &CaptureController::authenticationCancelled, this, [this] { rememberCapture(false); });
     connect(m_capture, &CaptureController::pausedChanged, this, [this] { updateButtons(); });
     connect(m_capture, &CaptureController::commandFailed, this, [this](const QString &output) {
         open();
@@ -81,18 +87,14 @@ MainWindow::MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QStri
                                  .arg(output.isEmpty() ? tr("(no output)") : output));
     });
 
-    if (Tray::supported()) {
-        m_tray = new Tray(this);
-        connect(m_tray, &Tray::openRequested, this, &MainWindow::open);
-        connect(m_tray, &Tray::toggleRequested, this, &MainWindow::toggleCapture);
-        connect(m_tray, &Tray::quitRequested, this, &MainWindow::quit);
-    }
     // Logging out closes the windows: that must not be turned into "go to the tray".
     connect(qApp, &QGuiApplication::commitDataRequest, this, [this] { m_sessionEnding = true; });
 
     applyTheme();
     rebuildCards();
     updateMinimumSize();
+    applyTraySetting();
+    QTimer::singleShot(0, this, &MainWindow::resumeCapture);   // once the window is up
 }
 
 MainWindow::~MainWindow()
@@ -106,7 +108,8 @@ void MainWindow::buildPages()
     m_stack->addWidget(buildMainPage(m_loadError));          // 0
     m_editor = new EditorPage(m_store, m_theme);
     m_stack->addWidget(m_editor);                            // 1
-    m_options = new OptionsPage(m_store, m_theme, m_i18n);
+    m_options = new OptionsPage(m_store, m_settings, m_theme, m_i18n);
+    connect(m_options, &OptionsPage::trayIconChanged, this, &MainWindow::applyTraySetting);
     m_stack->addWidget(m_options);                           // 2
     m_shortcuts = new ShortcutsPage(m_store, m_theme);
     m_stack->addWidget(m_shortcuts);                         // 3
@@ -490,22 +493,53 @@ void MainWindow::toggleCapture()
     switch (m_capture->state()) {
     case CaptureController::Stopped: startCapture(); break;
     case CaptureController::Starting:   // from the tray: cancels a pending start
-    case CaptureController::Running: m_capture->stop(); break;
+    case CaptureController::Running:
+        rememberCapture(false);   // stopped by the user: the next launch stays stopped
+        m_capture->stop();
+        break;
     case CaptureController::Stopping: break;
     }
 }
 
 void MainWindow::startCapture()
 {
-    auto warn = [this](const QString &title, const QString &text) {
-        open();
-        QMessageBox::warning(this, title, text);
-    };
     if (m_store->readOnly()) return;
-    if (!QFile::exists(m_store->path()))
-        return warn(tr("controllers.json not found"),
-                    tr("%1 does not exist yet. Add a controller first so the file is created.").arg(m_store->path()));
+    if (!m_store->createIfMissing()) return;   // the error is reported through saveFailed
     m_capture->start(m_store->path());
+}
+
+void MainWindow::rememberCapture(bool on)
+{
+    m_settings->setValue(AppSettings::kCaptureActive, on);
+    m_settings->flush();   // right away: the app may be killed at any moment
+}
+
+void MainWindow::resumeCapture()
+{
+    if (m_settings->value(AppSettings::kCaptureActive, false).toBool() && m_capture->state() == CaptureController::Stopped)
+        startCapture();
+}
+
+bool MainWindow::runInBackground() const
+{
+    // By default only on Plasma, where there is also a tray icon to come back from.
+    return m_settings->value(AppSettings::kRunInBackground, Tray::supported()).toBool();
+}
+
+void MainWindow::applyTraySetting()
+{
+    const bool wanted = Tray::supported() && m_settings->value(AppSettings::kTrayIcon, true).toBool();
+    if (wanted == (m_tray != nullptr)) return;
+    if (!wanted) {
+        delete m_tray;
+        m_tray = nullptr;
+        return;
+    }
+    m_tray = new Tray(this);
+    connect(m_tray, &Tray::openRequested, this, &MainWindow::open);
+    connect(m_tray, &Tray::toggleRequested, this, &MainWindow::toggleCapture);
+    connect(m_tray, &Tray::quitRequested, this, &MainWindow::quit);
+    updateButtons();   // Play / Pause must show the current state
 }
 
 void MainWindow::updateButtons()
@@ -611,7 +645,7 @@ void MainWindow::quit()
 void MainWindow::closeEvent(QCloseEvent *ev)
 {
     m_logs->close();   // the log window is independent
-    if (!m_quitting && !m_sessionEnding && m_tray && m_tray->usable()) {
+    if (!m_quitting && !m_sessionEnding && runInBackground()) {
         hide();        // the capture goes on; the hidden pages let go of what they were reading
         ev->ignore();
         return;

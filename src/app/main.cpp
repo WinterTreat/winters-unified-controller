@@ -37,7 +37,7 @@ int main(int argc, char *argv[])
     }
 
     QApplication app(argc, argv);
-    QApplication::setQuitOnLastWindowClosed(false);   // closing the window may only send it to the tray
+    QApplication::setQuitOnLastWindowClosed(false);   // closing the window may leave the app in the background
     Ui::scaleAppFont();
     QApplication::setOrganizationName("winters-unified-controller");
     QApplication::setApplicationName("winters-unified-controller-gui");
@@ -83,7 +83,7 @@ int main(int argc, char *argv[])
     Theme::setBlurBehind(blur);
     Theme theme(&settings);
     I18n i18n(&settings);   // installs the translation chosen in Settings (or the desktop's) before any window exists
-    MainWindow w(&store, &theme, &i18n, ok ? QString() : error);
+    MainWindow w(&store, &settings, &theme, &i18n, ok ? QString() : error);
     if (blur) new BlurBehind(&w, &theme);   // owned by the window
     QObject::connect(&instance, &SingleInstance::activated, &w, &MainWindow::open);
     w.show();

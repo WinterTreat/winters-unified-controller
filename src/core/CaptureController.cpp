@@ -96,9 +96,10 @@ void CaptureController::onFinished(int code, QProcess::ExitStatus status)
 {
     onReadyRead();
     const bool asked = m_state == Stopping;
-    if (!asked && !m_alive && (code == 126 || code == 127))
+    if (!asked && !m_alive && (code == 126 || code == 127)) {
         emit logLine(tr("[gui] Authentication cancelled."));   // dialog dismissed or failed
-    else if (!asked && (code != 0 || status != QProcess::NormalExit))
+        emit authenticationCancelled();
+    } else if (!asked && (code != 0 || status != QProcess::NormalExit))
         emit commandFailed(m_tail.isEmpty() ? tr("The command failed (exit code %1).").arg(code) : m_tail.join('\n'));
     setPausedBy({});
     if (!m_paths.isEmpty()) {

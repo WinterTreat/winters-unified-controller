@@ -38,6 +38,7 @@ signals:
     void connectedChanged();
     void pausedChanged();
     void commandFailed(const QString &output);   // not counting a cancelled authentication
+    void authenticationCancelled();
 
 private:
     static bool installedIsCurrent();

@@ -1,11 +1,14 @@
 #include "pages/OptionsPage.h"
+#include "app/Tray.h"
 #include "dialogs/AboutDialog.h"
+#include "core/AppSettings.h"
 #include "core/ConfigStore.h"
 #include "core/I18n.h"
 #include "widgets/Icons.h"
 #include "widgets/ScrollBar.h"
 #include "theme/Theme.h"
 #include "widgets/ThemedComboBox.h"
+#include "widgets/ToggleSwitch.h"
 #include "theme/Ui.h"
 
 #include <QColorDialog>
@@ -58,7 +61,7 @@ static SvgButton *makeResetButton(const QString &tip)
     return b;
 }
 
-OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *parent)
+OptionsPage::OptionsPage(ConfigStore *store, AppSettings *settings, Theme *theme, I18n *i18n, QWidget *parent)
     : QWidget(parent), m_store(store), m_theme(theme), m_i18n(i18n)
 {
     auto *v = new QVBoxLayout(this);
@@ -295,6 +298,53 @@ OptionsPage::OptionsPage(ConfigStore *store, Theme *theme, I18n *i18n, QWidget *
     sv->addLayout(centered);
     sv->addStretch(1);
     lookRow->addWidget(svgPanel, 1);
+
+    // ---- Tray icon · Run in the background
+    auto *windowPanel = new QFrame;
+    windowPanel->setObjectName("panel");
+    auto *wv = new QVBoxLayout(windowPanel);
+    wv->setContentsMargins(Ui::px(18), Ui::px(16), Ui::px(18), Ui::px(16));
+    wv->setSpacing(Ui::px(14));
+
+    // Title and explanation on the left, the switch on the right.
+    auto addSwitch = [wv](const QString &name, const QString &help) {
+        auto *row = new QHBoxLayout;
+        row->setSpacing(Ui::px(12));
+        auto *texts = new QVBoxLayout;
+        texts->setSpacing(Ui::px(2));
+        auto *title = new QLabel(name);
+        title->setObjectName("h2");
+        title->setWordWrap(true);
+        auto *info = new QLabel(help);
+        info->setProperty("dim", true);
+        info->setWordWrap(true);
+        texts->addWidget(title);
+        texts->addWidget(info);
+        auto *toggle = new ToggleSwitch;
+        toggle->setAccessibleName(name);
+        row->addLayout(texts, 1);
+        row->addWidget(toggle, 0, Qt::AlignVCenter);
+        wv->addLayout(row);
+        return toggle;
+    };
+
+    const bool tray = Tray::supported();
+    auto *trayToggle = addSwitch(tr("Tray icon"), tray ? tr("Show the icon in the system tray.")
+                                                       : tr("Only available on KDE Plasma for now."));
+    trayToggle->setChecked(tray && settings->value(AppSettings::kTrayIcon, true).toBool());
+    trayToggle->setEnabled(tray);
+    connect(trayToggle, &QAbstractButton::toggled, this, [this, settings](bool on) {
+        settings->setValue(AppSettings::kTrayIcon, on);
+        emit trayIconChanged();
+    });
+
+    auto *backgroundToggle = addSwitch(tr("Keep running in the background"),
+                                       tr("When the window is closed. Open the app again to show it. "
+                                          "If off, closing also stops the capture."));
+    backgroundToggle->setChecked(settings->value(AppSettings::kRunInBackground, tray).toBool());
+    connect(backgroundToggle, &QAbstractButton::toggled, this,
+            [settings](bool on) { settings->setValue(AppSettings::kRunInBackground, on); });
+    body->addWidget(windowPanel);
 
     // ---- Pause while these applications are running
     auto *appsPanel = new QFrame;

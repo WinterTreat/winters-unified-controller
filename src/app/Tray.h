@@ -3,13 +3,12 @@
 #include <QObject>
 #include <QSystemTrayIcon>
 
-// Tray icon with Open, Play / Pause and Close. KDE Plasma only for now.
+// Tray icon (gamepad.svg) with Open, Play / Pause and Close. KDE Plasma only for now.
 class Tray : public QObject {
     Q_OBJECT
 public:
     static bool supported();                  // running on Plasma
     explicit Tray(QObject *parent = nullptr);
-    bool usable() const;                      // there is a tray to go to right now
     void retranslate();
     void setCapturing(bool capturing, bool busy, bool canStart);
 
@@ -18,7 +17,12 @@ signals:
     void toggleRequested();
     void quitRequested();
 
+protected:
+    bool eventFilter(QObject *obj, QEvent *ev) override;
+
 private:
+    void refreshIcon();
+
     QMenu m_menu;
     QSystemTrayIcon m_icon;
     QAction *m_open, *m_toggle, *m_quit;

@@ -429,16 +429,6 @@ Presiona el botón + para mapear tu primer mando.</translation>
         <translation>Ajustes</translation>
     </message>
     <message>
-        <location filename="../src/app/MainWindow.cpp" line="506" />
-        <source>controllers.json not found</source>
-        <translation>No se encontró controllers.json</translation>
-    </message>
-    <message>
-        <location filename="../src/app/MainWindow.cpp" line="507" />
-        <source>%1 does not exist yet. Add a controller first so the file is created.</source>
-        <translation>%1 aún no existe. Agrega primero un mando para que se cree el archivo.</translation>
-    </message>
-    <message>
         <location filename="../src/app/MainWindow.cpp" line="536" />
         <source>Starting…</source>
         <translation>Iniciando…</translation>
@@ -479,6 +469,26 @@ Presiona el botón + para mapear tu primer mando.</translation>
 </context>
 <context>
     <name>OptionsPage</name>
+    <message>
+        <source>Tray icon</source>
+        <translation>Icono en la bandeja</translation>
+    </message>
+    <message>
+        <source>Show the icon in the system tray.</source>
+        <translation>Mostrar el icono en la bandeja del sistema.</translation>
+    </message>
+    <message>
+        <source>Only available on KDE Plasma for now.</source>
+        <translation>Por ahora solo disponible en KDE Plasma.</translation>
+    </message>
+    <message>
+        <source>Keep running in the background</source>
+        <translation>Seguir en segundo plano</translation>
+    </message>
+    <message>
+        <source>When the window is closed. Open the app again to show it. If off, closing also stops the capture.</source>
+        <translation>Al cerrar la ventana. Abre la app de nuevo para mostrarla. Si está desactivado, al cerrar también se detiene la captura.</translation>
+    </message>
     <message>
         <location filename="../src/pages/OptionsPage.cpp" line="179" />
         <location filename="../src/pages/OptionsPage.cpp" line="190" />

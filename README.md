@@ -23,7 +23,8 @@ Got more than one controller? This app turns them into a single virtual one on L
 - **No duplicates:** your real controller is hidden while in use.
 - **Test screen** to check that everything responds.
 - **Auto-pause** while the apps you choose are running.
-- **Lives in the tray** on KDE Plasma: close the window and the capture goes on.
+- **Lives in the tray** on KDE Plasma, if you want: choose whether closing the window keeps the capture going.
+- **Remembers the capture:** if it was on when the app closed, it starts again on the next launch.
 - **Make it yours:** light or dark, accent color and background.
 
 ## Requirements
@@ -53,8 +54,10 @@ On Arch and derivatives, `./install.sh` (as your **normal user**) also installs 
 ## How it works
 
 - **The app holds the capture.** Press play to start it. It does not start with the system.
-- **Tray (KDE Plasma only for now).** Closing the window keeps the app in the tray, with Open, Play / Pause and Close.
-  Close stops the capture and restores your controllers. On other desktops, closing the window does the same.
+- **Tray icon (KDE Plasma only for now).** Open, Play / Pause and Close. Close stops the capture and restores your
+  controllers. It can be turned off in Settings.
+- **Closing the window.** With "Keep running in the background" (on by default on KDE Plasma, off elsewhere) the app
+  stays running: open it again to show the window. With it off, the app quits and the capture stops.
 - **One instance.** Opening the app again shows the window you already have.
 - **Root only where needed.** The capture runs as root (`--daemon`, through `pkexec`); the window never does. The
   first start asks for your password, copies the program to `/usr/local/lib/winters-unified-controller/` and lets

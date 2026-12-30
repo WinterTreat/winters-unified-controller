@@ -4,6 +4,7 @@
 #include <QWidget>
 #include <QVector>
 
+class AppSettings;
 class CaptureController;
 class ConfigStore;
 class I18n;
@@ -29,7 +30,8 @@ class QTimer;
 class MainWindow : public QWidget {
     Q_OBJECT
 public:
-    MainWindow(ConfigStore *store, Theme *theme, I18n *i18n, const QString &loadError, QWidget *parent = nullptr);
+    MainWindow(ConfigStore *store, AppSettings *settings, Theme *theme, I18n *i18n, const QString &loadError,
+               QWidget *parent = nullptr);
     ~MainWindow() override;
 
     void open();   // shows the window, also from the tray or from a second launch
@@ -58,6 +60,10 @@ private:
     void toggleCapture();
     void startCapture();
     void quit();   // stops the capture, restores the controllers and leaves
+    void applyTraySetting();          // creates or removes the tray icon
+    bool runInBackground() const;     // closing the window only hides it
+    void rememberCapture(bool on);    // what the next launch must do
+    void resumeCapture();             // starts the capture if it was on when the app last closed
     void confirmDelete(int index);
     // Reordering by dragging a card onto another one.
     void startCardDrag(int index, const QPoint &grabbedAt);
@@ -71,6 +77,7 @@ private:
     void addHeaderButtons(QBoxLayout *into, int which);
 
     ConfigStore *m_store;
+    AppSettings *m_settings;
     Theme *m_theme;
     I18n *m_i18n;
     QString m_loadError;

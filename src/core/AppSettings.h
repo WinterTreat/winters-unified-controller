@@ -14,6 +14,10 @@ public:
     explicit AppSettings(const QString &path, QObject *parent = nullptr);
     ~AppSettings() override;
 
+    static constexpr const char *kTrayIcon = "window/tray_icon";                 // show the icon in the system tray
+    static constexpr const char *kRunInBackground = "window/run_in_background";  // closing the window only hides it
+    static constexpr const char *kCaptureActive = "capture/active";              // resume the capture on next launch
+
     // ~/.config/winters-unified-controller (created if missing): controllers.json, settings.json, gamepad-custom.svg
     static QString configDir();
     static QString defaultPath();   // configDir()/settings.json
